@@ -1,6 +1,6 @@
-# Generate Kanye Ranker Analytics Report (GA4 + Clarity)
+# Generate Kanye Ranker Analytics Report (GA4)
 
-Please generate a comprehensive analytics report combining Google Analytics 4 and Microsoft Clarity insights for the Kanye Ranker app.
+Please generate a comprehensive analytics report from Google Analytics 4 for the Kanye Ranker app.
 
 Report period: $ARGUMENTS (defaults to 'daily' if not specified)
 
@@ -15,14 +15,14 @@ Report period: $ARGUMENTS (defaults to 'daily' if not specified)
      - biweekly: last 14 days
      - monthly: last 30 days
 
-2. **Connect to Analytics Sources**
-   - Google Analytics: Use analytics-mcp server for GA4 property ID: 498617351
-   - Microsoft Clarity: Use clarity-kanye MCP (last 1-3 days only)
+2. **Connect to GA4**
+   - Use analytics-mcp server for GA4 property ID: 498617351
    - Use the appropriate date range based on report type
+   - Clarity is not connected. Scroll depth, rage clicks and recordings are only in the Clarity dashboard, so leave them out rather than estimating
 
 3. **User Analysis (Priority #1)**
    - **Total Users & Sessions**
-     - Total unique users (GA4 + Clarity comparison)
+     - Total unique users
      - New vs returning users
      - Sessions per user
    - **Geographic Distribution**
@@ -36,12 +36,7 @@ Report period: $ARGUMENTS (defaults to 'daily' if not specified)
      - Screen resolutions
 
 4. **User Behavior Analysis (Priority #2)**
-   - **Engagement Metrics (from Clarity)**
-     - Scroll depth patterns
-     - Engagement time distribution
-     - Rage clicks and dead clicks
-     - Popular interaction areas
-   - **App Usage Patterns (from GA4)**
+   - **App Usage Patterns**
      - Total comparisons made
      - Completion rates vs early exits
      - Feature usage: previews, exports, shares
@@ -59,7 +54,6 @@ Report period: $ARGUMENTS (defaults to 'daily' if not specified)
    - When a report needs other filters, combine them with this one in an `and_group`
    - Run one unfiltered report broken down by hostName and put raw vs filtered totals in Data Collection Notes
    - If the report window overlaps 2026-10-10 to 2026-10-16 or 2026-10-29 to 2026-10-31, flag it: Playwright E2E runs (local and GitHub Actions CI) sent GA4 hits from localhost until the 2026-11-02 fix
-   - Clarity already excludes bot sessions, so no Clarity filter is needed
 
 7. **Create Report File**
    - Check if analytics-reports directory structure exists (only create if missing)
@@ -72,13 +66,11 @@ Report period: $ARGUMENTS (defaults to 'daily' if not specified)
    - Include report type in filename
 
 8. **Report Sections to Include**
-   - Executive Summary (combined GA4 + Clarity insights)
+   - Executive Summary
    - User Profile Analysis (who are the users)
    - User Behavior Insights (what they do)
-   - Engagement Quality Metrics (Clarity-specific)
    - Content Performance
    - Technical Performance
-   - Cross-Platform Insights (GA4 vs Clarity discrepancies)
    - Opportunities & Recommendations
    - Data Collection Notes
 

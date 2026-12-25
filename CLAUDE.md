@@ -194,15 +194,15 @@ Local docs live in `docs/` (gitignored):
 
 ### Analytics Configuration
 - **Google Analytics 4**: Property ID 498617351 (accessed via `analytics-mcp` MCP server)
-- **Microsoft Clarity**: Project ID spowj2ipam (accessed via `clarity-kanye` MCP server)
-- **MCP Configuration**: API tokens stored in `~/.config/claude-code/mcp_servers.json`
+- **Microsoft Clarity**: Project ID spowj2ipam (dashboard only; the `clarity-kanye` MCP server was removed in December 2026)
+- **MCP Configuration**: `analytics-mcp` is defined in `.mcp.json`, which points at a local Google credentials file
 - **Reports**: Generated in `analytics-reports/` (gitignored). 2025 reports are archived in `docs/archive/analytics-reports-2025/`.
 
 ### Running Analytics Reports
-Use the `/analytics-report` command (`.claude/commands/analytics-report.md`) to generate combined GA4 + Clarity reports:
+Use the `/analytics-report` command (`.claude/commands/analytics-report.md`) to generate GA4 reports:
 - Daily: `/analytics-report` or `/analytics-report daily`
 - Weekly: `/analytics-report weekly`
 - Biweekly: `/analytics-report biweekly`
 - Monthly: `/analytics-report monthly`
 
-Reports combine data from both platforms. The MCP servers handle authentication automatically using configured tokens.
+Reports use GA4 only. The MCP server handles authentication automatically using the configured credentials.
