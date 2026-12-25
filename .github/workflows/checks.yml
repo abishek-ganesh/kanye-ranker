@@ -1,0 +1,44 @@
+# Builds the site the way Vercel does on every pull request, in place of the
+# Vercel preview build, and checks that the API function loads from the result.
+# Needs no secrets. The unit and E2E tests run in ci.yml. See CLAUDE.md, "Shipping".
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Not named `test`: Vercel's Deployment Check matches that job name in ci.yml
+  build:
+    name: Vercel build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the version the Vercel project builds with
+          cache: npm
+
+      # `vercel build` wants a linked project. Placeholder ids keep it offline: nothing is uploaded or deployed
+      - name: Build
+        env:
+          VERCEL_TELEMETRY_DISABLED: 1
+        run: |
+          mkdir -p .vercel
+          echo '{"projectId":"local","orgId":"local","settings":{"framework":null,"nodeVersion":"24.x"}}' > .vercel/project.json
+          npx --yes vercel@69.10.0 build --prod --yes
+
+      - name: Check the build output
+        run: |
+          test -f .vercel/output/static/index.html
+          node -e "if (typeof require('./.vercel/output/functions/api/taste.func/api/taste.js') !== 'function') process.exit(1)"

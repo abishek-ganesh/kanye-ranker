@@ -1,11 +1,13 @@
 name: IndexNow
 
 # Tells Bing (and the engines that share its index) that the homepage changed.
-# Vercel only promotes a build after CI passes, so this waits until the live page
-# matches the pushed index.html before pinging.
+# Runs on a release, when `live` moves (release.yml starts it by hand, because a
+# push made with the workflow token triggers nothing). Vercel only promotes a build
+# after CI passes, so this waits until the live page matches the released
+# index.html before pinging.
 on:
   push:
-    branches: [main]
+    branches: [live]
     paths: [index.html]
   workflow_dispatch:
 

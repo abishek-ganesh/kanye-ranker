@@ -1,0 +1,65 @@
+# Puts everything on main live in one Vercel deployment.
+#
+# Vercel builds production from the `live` branch only. This workflow moves
+# `live` forward to main, which is the whole release. It runs twice a day and
+# does nothing when main has nothing new. To release now, press "Run workflow"
+# on this workflow's page, or run `npm run release`. See CLAUDE.md, "Shipping".
+name: Release to the live site
+
+on:
+  workflow_dispatch:
+  schedule:
+    # GitHub runs these in UTC and can start them some minutes late.
+    - cron: '15 10 * * *' # 2:15 AM Pacific (3:15 AM in summer)
+    - cron: '15 22 * * *' # 2:15 PM Pacific (3:15 PM in summer)
+
+permissions:
+  contents: write # push `live`
+  actions: write # start the IndexNow workflow
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Move live up to main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Release main if it has anything new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main live
+          main_sha=$(git rev-parse origin/main)
+          live_sha=$(git rev-parse origin/live)
+
+          if [ "$main_sha" = "$live_sha" ]; then
+            echo "Nothing new on main since the last release. No deployment made." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if ! git merge-base --is-ancestor "$live_sha" "$main_sha"; then
+            echo "::error::live has commits that main does not. Merge them into main first; a release never rewrites live."
+            exit 1
+          fi
+
+          git push origin "$main_sha:refs/heads/live"
+          {
+            echo "## Released to the live site"
+            echo
+            git log --format='- %s' "$live_sha..$main_sha"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "live is now at $main_sha. Vercel builds it as one production deployment."
+
+          # A push made with the workflow token starts no other workflow, so ask for the ping directly
+          if ! git diff --quiet "$live_sha" "$main_sha" -- index.html; then
+            gh workflow run indexnow.yml --repo "$GITHUB_REPOSITORY" --ref live
+          fi

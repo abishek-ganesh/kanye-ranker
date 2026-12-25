@@ -2,6 +2,35 @@
 
 Hi! This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Shipping (read before you push)
+
+Vercel's free plan allows 100 deployments a day, counted across every project in the account, and a build that is cancelled by an Ignored Build Step still counts. So nothing builds on Vercel except a release, and a release carries everything merged since the last one.
+
+1. **Check locally.** `npm test`, plus the Playwright specs for what you changed. Neither needs secrets. The project has no lint or type check. To look at a page, run it locally (see Development Notes); there are no Vercel previews.
+2. **Push once per pull request, when the work is finished.** Commit as often as you like. GitHub Actions runs the unit and E2E tests (`ci.yml`) and a Vercel-style build with no secrets (`checks.yml`) on the pull request.
+3. **Merge when the checks pass.** Merging to `main` deploys nothing. Report it as "merged, goes live with the next release", never as "live".
+4. **Do not release after a merge.** The release runs by itself at 10:15 and 22:15 UTC (2:15 AM and 2:15 PM Pacific, an hour later in summer) and does nothing when `main` has nothing new.
+
+### Releasing
+
+A release moves the `live` branch up to `main`, fast-forward only. Vercel builds `live`, and only `live`, as one production deployment.
+
+- Scheduled: `.github/workflows/release.yml`, twice a day.
+- By hand: "Run workflow" at https://github.com/abishek-ganesh/kanye-ranker/actions/workflows/release.yml, or `npm run release` from any checkout.
+- Release outside the schedule only when Abishek asks for one, or for an urgent fix (the live site is broken). For an urgent fix, merge it and release straight away.
+- Never commit to `live`, and never force-push it. It only ever points at a commit that is on `main`.
+- What is waiting: https://github.com/abishek-ganesh/kanye-ranker/compare/live...main, or `git fetch origin && git log --oneline origin/live..origin/main`.
+
+To confirm a release, list the Vercel project's production deployments: the newest should be `READY` and its commit should equal `git rev-parse origin/live`. If moving `live` produced no deployment (for example the daily limit was already used up), pushing again does nothing, because `live` has not changed. Wait for the limit to lift, then use "Create Deployment" on the Vercel dashboard with the branch `live`.
+
+GitHub pauses scheduled workflows in a public repo after 60 days without activity. If releases stop running, turn the workflow back on from its Actions page.
+
+### The settings behind it
+
+- Vercel, Settings, Environments: Production tracks the branch `live`. Preview deployments are disabled, so no other branch builds.
+- `vercel.json` turns Git deployments off for `main` and `claude/**` as a second guard. It must never list `live`.
+- Do not add an Ignored Build Step to save builds. Vercel counts a cancelled build as a deployment.
+
 ## Project Overview
 
 This is a Kanye West Song Ranking App: an HTML-based web application that uses an ELO rating system to rank Kanye West songs through pairwise comparisons. Live at www.kanyeranker.com (custom domain configured in Vercel; the `CNAME` file is a leftover from GitHub Pages).
@@ -30,6 +59,7 @@ kanye-ranker/
 │   └── _lib/                   # Underscore: not routed. taste.js (prompt, Claude call, fallback card), ye-references.js (lyrics, skits and sayings the model may riff on)
 ├── robots.txt, sitemap.xml, llms.txt   # llms.txt: plain-text summary for AI crawlers
 ├── 3a895aad7da92bea2cf467869d9fa77e.txt    # IndexNow key file (public; must match INDEXNOW_KEY in indexnow.yml)
+├── vercel.json                 # Turns Git deployments off for main and claude/** (see Shipping); must never list `live`
 ├── .vercelignore               # Keeps tests/, scripts/, CLAUDE.md, .env* etc. off the live site
 ├── CNAME                       # Leftover from GitHub Pages
 ├── package.json                # Test scripts, plus the function's two dependencies
@@ -153,17 +183,18 @@ Each Top 10 row has a "Spotify" link (`open.spotify.com/track/<id>` from `spotif
 
 ## Deployment
 
-- **Hosted on Vercel**, not GitHub Pages: DNS for kanyeranker.com points at Vercel, and Vercel builds every push to `main`
-- **Gated on CI**: `.github/workflows/ci.yml` runs Jest plus Playwright (Desktop Chrome, Mobile Safari) on every push and PR. A Vercel Deployment Check requires the `test` job to pass before a build is promoted to the custom domain, so a red build never goes live
+- **Hosted on Vercel**, not GitHub Pages: DNS for kanyeranker.com points at Vercel, and Vercel builds production from the `live` branch, which a release moves up to `main` (see Shipping)
+- **Gated on CI**: `.github/workflows/ci.yml` runs Jest plus Playwright (Desktop Chrome, Mobile Safari) on every push to `main` and every PR. A Vercel Deployment Check requires the `test` job to pass before a build is promoted to the custom domain, so a red build never goes live. A release keeps the commit from `main`, so the check that ran there is the one Vercel reads
 - **The function deploys with the site**: Vercel installs `dependencies` from `package.json` and builds `api/taste.js` on every deploy; it needs `ANTHROPIC_API_KEY` in the Vercel project (Production and Preview). The rate limit on `/api/taste` is a Vercel Firewall rule set in the dashboard, not code
 - **Don't rename the `test` job** without updating the Deployment Check in Vercel (Project Settings > Build and Deployment > Deployment Checks); Vercel matches checks by job name and would hold every deploy
 - Emergency bypass: **Force Promote** on the Vercel deployment page
-- `.github/workflows/indexnow.yml` runs when a push to `main` changes `index.html`: it waits until the live page matches the pushed file (so only after Vercel promotes the build), then pings IndexNow so Bing recrawls the homepage. It is not a deployment check. Google does not use IndexNow; request indexing in Search Console after copy changes
+- `.github/workflows/indexnow.yml` runs when a release changes `index.html` (`release.yml` starts it, or a push to `live` from `npm run release`): it waits until the live page matches the released file (so only after Vercel promotes the build), then pings IndexNow so Bing recrawls the homepage. It is not a deployment check. Google does not use IndexNow; request indexing in Search Console after copy changes
 - `.github/workflows/clip-check.yml` runs `scripts/check-video-links.js` weekly to catch dead Watch videos; it is not a deployment check
 - GitHub Pages was turned off 2026-10-30 (it was a redundant build nothing pointed at)
 
 ## Recent Updates
 
+- Batched deploys (2026-12-25): production builds from `live`, released twice a day instead of on every merge; previews off, with a build check on each PR instead
 - Taste card (2026-11-26): "Roast me" / "Gas me up" on song results, written by Claude Sonnet 5.5 in Ye's voice from his own lyrics, skits and tweets, with a real quote, era DNA bars and a share image. First server-side code in the project (`api/taste.js`)
 - Album mode (2026-11-25): rank the 17 albums head to head from the landing page or `/?mode=albums`; album results and tier list after 15 picks; song and album rankings coexist behind a Songs / Albums switch on the results pages. Built for the "kanye album ranker" and "kanye tier list" searches. Vultures 1 cover shrunk from a 3.9MB PNG to a 120KB JPG
 - Search copy tuned from Search Console and Bing data (2026-11-25): title and FAQ now cover album ranking, tier lists, niche songs and "Ye"; Kanye West entity links in the JSON-LD; IndexNow ping on deploy

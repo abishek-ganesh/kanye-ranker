@@ -6,7 +6,8 @@
     "test": "jest",
     "test:unit": "jest --testPathPattern=tests/unit",
     "test:e2e": "npx playwright test",
-    "test:all": "jest && npx playwright test"
+    "test:all": "jest && npx playwright test",
+    "release": "git fetch origin main && git push origin origin/main:refs/heads/live"
   },
   "devDependencies": {
     "@playwright/test": "^1.51.0",
