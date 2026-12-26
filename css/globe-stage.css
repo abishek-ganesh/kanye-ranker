@@ -1,4 +1,4 @@
-/* Globe stage: full-width night band on the landing screen; START and the album button stand on the dome (js/globe-stage.js) */
+/* Globe stage: full-width night band on the landing screen; START stands on the dome (js/globe-stage.js) */
 
 #landing-screen {
     flex-direction: column;
@@ -125,9 +125,6 @@
     z-index: 5;
     display: flex;
     justify-content: center;
-    align-items: stretch;
-    gap: 16px;
-    padding: 0 16px;
     pointer-events: none;
 }
 
