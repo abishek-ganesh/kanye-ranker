@@ -332,14 +332,20 @@
     justify-content: center;
     gap: 10px;
     margin-top: 1rem;
+    /* The card is taller than a phone screen, so its Share button rides along the bottom until the end of the card */
+    position: sticky;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 50;
+    pointer-events: none;
 }
 
 .taste-action {
+    pointer-events: auto;
     min-height: 48px;
     padding: 0 22px;
     border: 2px solid var(--text-color);
     border-radius: 999px;
-    background: transparent;
+    background: var(--background-color);
     color: var(--text-color);
     font: inherit;
     font-size: 0.95rem;
@@ -349,6 +355,7 @@
 }
 
 .taste-action-primary {
+    border-color: var(--background-color); /* Keeps its outline when it floats over the dark card */
     background: var(--text-color);
     color: var(--background-color);
 }
@@ -383,11 +390,22 @@
         font-size: 1rem;
     }
 
+    /* Only Share floats on phones; "Another one" waits under the card, clear of the settings button */
+    .taste-actions {
+        display: contents;
+    }
+
     .taste-action {
-        flex: 1;
-        padding: 0 14px;
-        font-size: 0.9rem;
+        display: block;
+        margin: 1rem auto 0;
         white-space: nowrap;
+    }
+
+    .taste-action-primary {
+        position: sticky;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 50;
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
     }
 }
 

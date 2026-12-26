@@ -319,9 +319,9 @@
                     title: KanyeUtils.getCensoredTitle(song.title),
                     album: this.app.albums.get(song.albumId)?.name || ''
                 }));
-                const canvas = await TasteCardExport.render({ card, eras, topSongs });
-                const blob = await TasteCardExport.toBlob(canvas);
-                const method = await KanyeUtils.shareOrDownloadFile(blob, TasteCardExport.fileName(card), SHARE_TEXT[tone]);
+                const image = (async () => TasteCardExport.toBlob(await TasteCardExport.render({ card, eras, topSongs })))();
+                const method = await KanyeUtils.shareOrCopyImage(image, TasteCardExport.fileName(card), SHARE_TEXT[tone]);
+                KanyeUtils.flashShareResult(this.el.share, method);
                 if (method !== 'cancelled') window.analytics?.trackTasteCardShared(tone, method);
             } catch (error) {
                 KanyeUtils.handleError(error, 'taste-card-share');
