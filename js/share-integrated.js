@@ -9,6 +9,8 @@
     }
     
     function init() {
+        bindTopSongsShare();
+
         // Load styles immediately to prevent flash
         addGridStyles();
         
@@ -756,6 +758,43 @@
         }, 100);
     }
     
+    // Caption that goes with the image, and what Copy Text copies
+    function buildShareText(shareType) {
+        if (shareType === 'songs') {
+            const lines = window.kanyeApp.getTopSongs().slice(0, 10)
+                .map((song, i) => `${i + 1}. ${KanyeUtils.getCensoredTitle(song.title)}`);
+            return `My Top 10 Kanye songs are:\n${lines.join('\n')}\n\nWhat are yours? Find out for free at kanyeranker.com`;
+        }
+        const lines = window.kanyeApp.getTopAlbums().slice(0, 5).map((a, i) => `${i + 1}. ${a.album.name}`);
+        return `My Top 5 Kanye albums are:\n${lines.join('\n')}\n\nWhat's your Kanye era? Find out for free at kanyeranker.com`;
+    }
+
+    // "Share my Top 10" bar that follows the song list
+    function bindTopSongsShare() {
+        const button = document.getElementById('share-top-songs');
+        button?.addEventListener('click', async () => {
+            const app = window.kanyeApp;
+            if (!app || button.disabled) return;
+            button.disabled = true;
+            window.analytics?.trackShareClicked('top_10_bar', 'songs');
+            try {
+                const image = (async () => {
+                    const canvas = document.createElement('canvas');
+                    await new window.KanyeRankerExport().generateSquareImage(app.getTopSongs(), app.albums, canvas);
+                    return new Promise((resolve, reject) => canvas.toBlob(
+                        blob => (blob ? resolve(blob) : reject(new Error('Image export failed'))), 'image/png'));
+                })();
+                const method = await KanyeUtils.shareOrCopyImage(image, 'kanye-ranking-songs.png', buildShareText('songs'));
+                KanyeUtils.flashShareResult(button, method);
+                if (method === 'native' || method === 'copied') window.analytics?.trackShareCompleted(method, 'songs');
+            } catch (error) {
+                KanyeUtils.handleError(error, 'top-songs-share');
+            } finally {
+                button.disabled = false;
+            }
+        });
+    }
+
     async function handleShare(platform, shareType) {
         try {
             // Check if we have the app instance
@@ -775,23 +814,7 @@
             
             // Handle copy text without generating image
             if (platform === 'copy-text') {
-            const topSongs = window.kanyeApp.getTopSongs();
-            const topAlbums = window.kanyeApp.getTopAlbums();
-            
-            let shareText = '';
-            if (shareType === 'songs') {
-                const top10 = topSongs.slice(0, 10);
-                shareText = `My Top 10 Kanye songs are:\n${top10.map((s, i) => {
-                    // Censor the title if needed
-                    const displayTitle = s.title === "Niggas in Paris" ? "N****s in Paris" : s.title;
-                    return `${i+1}. ${displayTitle}`;
-                }).join('\n')}\n\n`;
-                
-                shareText += `What are yours? Find out for free at kanyeranker.com`;
-            } else {
-                const top5 = topAlbums.slice(0, 5);
-                shareText = `My Top 5 Kanye albums are:\n${top5.map((a, i) => `${i+1}. ${a.album.name}`).join('\n')}\n\nWhat's your Kanye era? Find out for free at kanyeranker.com`;
-            }
+            const shareText = buildShareText(shareType);
             
             try {
                 await navigator.clipboard.writeText(shareText);
@@ -862,20 +885,7 @@
             const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
             
             // Generate personalized share text with top 5 and hype message
-            let shareText = '';
-            if (shareType === 'songs') {
-                const top10 = topSongs.slice(0, 10);
-                shareText = `My Top 10 Kanye songs are:\n${top10.map((s, i) => {
-                    // Censor the title if needed
-                    const displayTitle = s.title === "Niggas in Paris" ? "N****s in Paris" : s.title;
-                    return `${i+1}. ${displayTitle}`;
-                }).join('\n')}\n\n`;
-                
-                shareText += `What are yours? Find out for free at kanyeranker.com`;
-            } else {
-                const top5 = topAlbums.slice(0, 5);
-                shareText = `My Top 5 Kanye albums are:\n${top5.map((a, i) => `${i+1}. ${a.album.name}`).join('\n')}\n\nWhat's your Kanye era? Find out for free at kanyeranker.com`;
-            }
+            const shareText = buildShareText(shareType);
             
             // Check if Web Share API is available (mobile)
             const file = new File([blob], `kanye-ranking-${shareType}.png`, { type: 'image/png' });

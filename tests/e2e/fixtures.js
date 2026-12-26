@@ -40,4 +40,29 @@ async function makeComparisons(page, count, { tap = false } = {}) {
   }
 }
 
-module.exports = { test, expect: base.expect, ANALYTICS_URL, makeComparisons };
+/** Clipboard refuses images, as in browsers without support: sharing falls back to a download. */
+async function blockClipboardImages(page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { write: () => Promise.reject(new Error('blocked')), writeText: () => Promise.resolve() },
+    });
+  });
+}
+
+/** Clipboard accepts images; the type of each one is kept in window.__copiedImages. */
+async function recordClipboardImages(page) {
+  await page.addInitScript(() => {
+    window.__copiedImages = [];
+    window.ClipboardItem = class { constructor(items) { this.items = items; } };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        write: async ([item]) => { window.__copiedImages.push((await item.items['image/png']).type); },
+        writeText: () => Promise.resolve(),
+      },
+    });
+  });
+}
+
+module.exports = { test, expect: base.expect, ANALYTICS_URL, makeComparisons, blockClipboardImages, recordClipboardImages };

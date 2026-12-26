@@ -240,6 +240,33 @@ async function shareOrDownloadFile(blob, filename, text = '') {
     return 'download';
 }
 
+// Share an image that is still being drawn: the native share sheet on phones, the clipboard on desktop
+// (ready to paste into a chat), a download when neither works.
+// Takes the blob's promise because Safari only allows a clipboard write that starts inside the click.
+// Resolves to 'native', 'copied', 'download' or 'cancelled'.
+async function shareOrCopyImage(blobPromise, filename, text = '') {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (!isMobile && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+        try {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+            return 'copied';
+        } catch (err) {
+            // Permission denied or unsupported: fall through to a download
+        }
+    }
+    return shareOrDownloadFile(await blobPromise, filename, text);
+}
+
+// Tells the person on the button itself where their image went, then puts the label back
+function flashShareResult(button, method) {
+    const message = { copied: '✓ Copied. Paste it anywhere', download: '✓ Image saved' }[method];
+    if (!message) return;
+    button.dataset.label = button.dataset.label || button.textContent;
+    button.textContent = message;
+    clearTimeout(button.shareResultTimer);
+    button.shareResultTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 3000);
+}
+
 // Export utilities for use in other modules
 window.KanyeUtils = {
     // Comparisons needed before "I'm Done" unlocks results (index.html hard-codes the 20 milestone label)
@@ -252,6 +279,8 @@ window.KanyeUtils = {
     spotifyTrackUrl,
     formatTracklist,
     shareOrDownloadFile,
+    shareOrCopyImage,
+    flashShareResult,
     trackAnalytics,
     safeQuerySelector,
     safeQuerySelectorAll,

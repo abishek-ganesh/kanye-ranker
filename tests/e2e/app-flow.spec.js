@@ -1,5 +1,5 @@
 // @ts-check
-const { test, expect, makeComparisons } = require('./fixtures');
+const { test, expect, makeComparisons, blockClipboardImages, recordClipboardImages } = require('./fixtures');
 
 /**
  * Helper: wait for the app to fully initialize.
@@ -387,6 +387,63 @@ test.describe('Results sharing', () => {
       expect(tracked).toEqual([['copy-text', shareType]]);
     });
   }
+
+  // The bar that follows the Top 10. Mobile projects use Web Share, so they only check where it sits.
+  async function openResults(page) {
+    await page.goto('/');
+    await waitForAppReady(page);
+    await page.locator('#start-ranking').click();
+    await page.locator('#comparison-screen').waitFor({ state: 'visible', timeout: 5000 });
+    await makeComparisons(page, 20);
+    await page.locator('#show-results').click();
+    await expect(page.locator('#results-screen')).toBeVisible({ timeout: 5000 });
+  }
+  const isMobileProject = name => /Mobile|Android|iPad/.test(name);
+
+  test('share bar is on screen as soon as the Top 10 is, and covers no other button at the end', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openResults(page);
+    await page.clock.runFor(1000); // Let the share scripts finish rebuilding the page
+    await page.locator('#top-songs').evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY));
+    const bar = page.locator('#share-top-songs');
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    expect((await bar.boundingBox()).height).toBeGreaterThanOrEqual(44);
+
+    // Scrolled past the list, it rests under the last song
+    await page.locator('#albums-header').evaluate(el => el.scrollIntoView());
+    const lastSong = await page.locator('#top-songs .result-item').last().boundingBox();
+    expect((await bar.boundingBox()).y).toBeGreaterThanOrEqual(lastSong.y + lastSong.height);
+  });
+
+  test('share bar copies the Top 10 image on desktop and tracks it', async ({ page }, testInfo) => {
+    test.skip(isMobileProject(testInfo.project.name), 'Mobile projects use Web Share');
+    test.setTimeout(120_000);
+    await recordClipboardImages(page);
+    await openResults(page);
+    await page.evaluate(() => {
+      window.__completed = [];
+      window.analytics.trackShareCompleted = (...args) => window.__completed.push(args);
+    });
+    const bar = page.locator('#share-top-songs');
+    await bar.click();
+    await expect(bar).toHaveText(/Copied/, { timeout: 15000 });
+    expect(await page.evaluate(() => window.__copiedImages)).toEqual(['image/png']);
+    expect(await page.evaluate(() => window.__completed)).toEqual([['copied', 'songs']]);
+    await page.clock.runFor(3100);
+    await expect(bar).toHaveText(/Share my Top 10/);
+  });
+
+  test('share bar downloads the image when the clipboard refuses it', async ({ page }, testInfo) => {
+    test.skip(isMobileProject(testInfo.project.name), 'Mobile projects use Web Share');
+    test.setTimeout(120_000);
+    await blockClipboardImages(page);
+    await openResults(page);
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15000 }),
+      page.locator('#share-top-songs').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('kanye-ranking-songs.png');
+  });
 });
 
 // ============================================================

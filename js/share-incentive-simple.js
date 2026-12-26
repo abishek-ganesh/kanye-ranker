@@ -248,8 +248,9 @@
         
         insights.innerHTML = insightsHTML;
         
-        // Insert after top songs
-        topSongsDiv.parentElement.insertBefore(insights, topSongsDiv.nextSibling);
+        // Insert after the Top 10 and its share bar
+        const block = topSongsDiv.closest('.top-songs-block') || topSongsDiv;
+        block.parentElement.insertBefore(insights, block.nextSibling);
         
         // Smooth scroll to insights if animated and sharing
         if (animate && hasShared) {

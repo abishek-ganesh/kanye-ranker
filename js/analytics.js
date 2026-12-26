@@ -122,7 +122,7 @@ class Analytics {
         });
     }
 
-    // Only the Web Share API tells us a share actually went through
+    // Fires when the Web Share API reports success, or when an image reached the clipboard
     trackShareCompleted(platform, shareType) {
         this.track('share_completed', {
             event_category: 'social',
@@ -319,7 +319,7 @@ class Analytics {
         });
     }
 
-    // method: native | download
+    // method: native | copied | download
     trackTasteCardShared(tone, method) {
         this.track('taste_card_shared', {
             event_category: 'sharing',

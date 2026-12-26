@@ -1,5 +1,5 @@
 // @ts-check
-const { test, expect, makeComparisons } = require('./fixtures');
+const { test, expect, makeComparisons, blockClipboardImages, recordClipboardImages } = require('./fixtures');
 
 /**
  * E2E tests for the taste card on the song results page: Roast me / Gas me up, the card
@@ -526,6 +526,7 @@ test.describe('Taste card sharing and layout', () => {
 
   test('Share card downloads the image on desktop', async ({ page }, testInfo) => {
     test.skip(isMobileProject(testInfo.project.name), 'Mobile projects use Web Share');
+    await blockClipboardImages(page);
     await page.route('**/js/taste-card-export.js*', route => route.fulfill({ contentType: 'text/javascript', body: EXPORT_STUB }));
     await mockTaste(page);
     await rankToResults(page);
@@ -559,6 +560,21 @@ test.describe('Taste card sharing and layout', () => {
     expect(call.eras.reduce((sum, era) => sum + era.percent, 0)).toBe(100);
     expect(call.topSongs).toEqual(top3);
     await expect(share).toBeEnabled();
+  });
+
+  test('desktop share copies the card image and says so on the button', async ({ page }, testInfo) => {
+    test.skip(isMobileProject(testInfo.project.name), 'Mobile projects use Web Share');
+    await recordClipboardImages(page);
+    await page.route('**/js/taste-card-export.js*', route => route.fulfill({ contentType: 'text/javascript', body: EXPORT_STUB }));
+    await mockTaste(page);
+    await rankToResults(page);
+    await page.locator('#taste-roast').click();
+    await expectReady(page, 'roast');
+
+    const share = page.locator('#taste-share');
+    await share.click();
+    await expect(share).toHaveText(/Copied/);
+    expect(await page.evaluate(() => window.__copiedImages)).toEqual(['image/png']);
   });
 
   test('reduced motion turns off the card and loading animations', async ({ page }) => {
