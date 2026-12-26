@@ -5,5 +5,6 @@
       "main": false,
       "claude/**": false
     }
-  }
+  },
+  "rewrites": [{ "source": "/version", "destination": "/api/version" }]
 }

@@ -1,5 +1,5 @@
 # Builds the site the way Vercel does on every pull request, in place of the
-# Vercel preview build, and checks that the API function loads from the result.
+# Vercel preview build, and checks that the API functions load from the result.
 # Needs no secrets. The unit and E2E tests run in ci.yml. See CLAUDE.md, "Shipping".
 name: Checks
 
@@ -41,4 +41,6 @@ jobs:
       - name: Check the build output
         run: |
           test -f .vercel/output/static/index.html
-          node -e "if (typeof require('./.vercel/output/functions/api/taste.func/api/taste.js') !== 'function') process.exit(1)"
+          for name in taste version; do
+            node -e "if (typeof require('./.vercel/output/functions/api/$name.func/api/$name.js') !== 'function') process.exit(1)"
+          done
