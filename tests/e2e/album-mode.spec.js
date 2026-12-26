@@ -464,28 +464,33 @@ test.describe('Album and song sessions', () => {
 // Layout
 // ============================================================
 test.describe('Album mode layout', () => {
-  // The button sits bottom right of the globe stage, beside the scene label (which drops its "On the dome" prefix on phones)
-  test('at 390px the album button sits in the stage beside the scene label without covering the globe', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    await waitForAppReady(page);
+  for (const { width, height } of [{ width: 320, height: 640 }, { width: 390, height: 664 }, { width: 1280, height: 720 }]) {
+    test(`at ${width}px the album button sits beside START, in the first view`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await waitForAppReady(page);
+      await page.waitForFunction(() => !!(window.globeStage && window.globeStage.isReady()), null, { timeout: 15000 });
 
-    const problems = await page.evaluate(() => {
-      const box = el => el.getBoundingClientRect();
-      const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      // Longest scene name the dome can show
-      document.getElementById('globe-scene').textContent = 'College Dropout';
-      const btn = box(document.getElementById('start-album-mode'));
-      const stage = box(document.getElementById('globe-stage'));
-      const found = [];
-      if (btn.height < 44) found.push(`button is ${btn.height}px tall`);
-      if (btn.left < stage.left || btn.right > stage.right || btn.top < stage.top || btn.bottom > stage.bottom) found.push('button leaves the stage');
-      if (overlaps(btn, box(document.querySelector('.globe-meta > span')))) found.push('button covers the scene label');
-      if (overlaps(btn, box(document.getElementById('globe-dome')))) found.push('button covers the globe');
-      return found;
+      // Let the entrance fade finish: it slides the buttons up
+      await page.evaluate(() => Promise.all(document.getElementById('stage-performer').getAnimations().map(a => a.finished)));
+
+      const { start, album } = await page.evaluate(() => {
+        const box = id => {
+          const r = document.getElementById(id).getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+        };
+        return { start: box('start-ranking'), album: box('start-album-mode') };
+      });
+      expect(Math.abs(album.top - start.top)).toBeLessThanOrEqual(2);
+      expect(Math.abs(album.bottom - start.bottom)).toBeLessThanOrEqual(2);
+      expect(album.left).toBeGreaterThanOrEqual(start.right + 8);
+      expect(start.left).toBeGreaterThanOrEqual(0);
+      expect(album.right).toBeLessThanOrEqual(width);
+      expect(album.bottom).toBeLessThanOrEqual(height);
+      expect(album.height).toBeGreaterThanOrEqual(44);
+      expect(start.height).toBeGreaterThanOrEqual(44);
     });
-    expect(problems).toEqual([]);
-  });
+  }
 
   test('at 390px nothing scrolls sideways on landing, album comparison, album results or album tier list', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
