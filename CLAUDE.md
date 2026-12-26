@@ -9,7 +9,7 @@ Vercel's free plan allows 100 deployments a day, counted across every project in
 1. **Check locally.** `npm test`, plus the Playwright specs for what you changed. Neither needs secrets. The project has no lint or type check. To look at a page, run it locally (see Development Notes); there are no Vercel previews.
 2. **Push once per pull request, when the work is finished.** Commit as often as you like. GitHub Actions runs the unit and E2E tests (`ci.yml`) and a Vercel-style build with no secrets (`checks.yml`) on the pull request.
 3. **Merge when the checks pass.** Merging to `main` deploys nothing. Report it as "merged, goes live with the next release", never as "live".
-4. **Do not release after a merge.** The release runs by itself at 10:15 and 22:15 UTC (2:15 AM and 2:15 PM Pacific, an hour later in summer) and does nothing when `main` has nothing new.
+4. **Do not release after a merge.** The release is scheduled at 10:15 and 22:15 UTC (2:15 AM and 2:15 PM Pacific, an hour later in summer), though GitHub can start it hours late. It makes no deployment when `main` has nothing new and the site is up to date.
 
 ### Releasing
 
@@ -18,17 +18,23 @@ A release moves the `live` branch up to `main`, fast-forward only. Vercel builds
 - Scheduled: `.github/workflows/release.yml`, twice a day.
 - By hand: "Run workflow" at https://github.com/abishek-ganesh/kanye-ranker/actions/workflows/release.yml, or `npm run release` from any checkout.
 - Release outside the schedule only when Abishek asks for one, or for an urgent fix (the live site is broken). For an urgent fix, merge it and release straight away.
-- Never commit to `live`, and never force-push it. It only ever points at a commit that is on `main`.
+- Never commit to `live`, and never force-push it by hand. It only ever points at a commit that is on `main`.
 - What is waiting: https://github.com/abishek-ganesh/kanye-ranker/compare/live...main, or `git fetch origin && git log --oneline origin/live..origin/main`.
 
-To confirm a release, list the Vercel project's production deployments: the newest should be `READY` and its commit should equal `git rev-parse origin/live`. If moving `live` produced no deployment (for example the daily limit was already used up), pushing again does nothing, because `live` has not changed. Wait for the limit to lift, then use "Create Deployment" on the Vercel dashboard with the branch `live`.
+**How a release is confirmed.** https://www.kanyeranker.com/version returns the commit the site was built from (`VERCEL_GIT_COMMIT_SHA`, `api/version.js`) and nothing else. Do not use GitHub deployment records for this, because Vercel may not leave any. The release job (`scripts/release-live.sh`) goes by that page:
+
+- After moving `live`, it waits up to 40 minutes for the site to answer with the new commit, and fails if it never does. Vercel holds the build until CI passes on `main`, so a release right after a merge takes as long as CI.
+- If `live` already equals `main` but the site answers with an older commit, it waits 15 minutes in case a build is still running, then deletes `live` and pushes it again at the same commit. This is the only time `live` is deleted.
+- If the page gives no commit at all when there is nothing new to release, it changes nothing and warns.
+
+`npm run release` only pushes. Check `/version` afterwards; the next scheduled run repairs a release that Vercel missed. After an Instant Rollback on Vercel, disable the release workflow until the fix is merged, or the next run pushes `live` again.
 
 GitHub pauses scheduled workflows in a public repo after 60 days without activity. If releases stop running, turn the workflow back on from its Actions page.
 
 ### The settings behind it
 
 - Vercel, Settings, Environments: Production tracks the branch `live`. Preview deployments are disabled, so no other branch builds.
-- `vercel.json` turns Git deployments off for `main` and `claude/**` as a second guard. It must never list `live`.
+- `vercel.json` turns Git deployments off for `main` and `claude/**` as a second guard, and routes `/version`. It must never list `live`.
 - Do not add an Ignored Build Step to save builds. Vercel counts a cancelled build as a deployment.
 
 ## Project Overview
@@ -38,14 +44,14 @@ This is a Kanye West Song Ranking App: an HTML-based web application that uses a
 ## Tech Stack
 
 - **Frontend**: Pure HTML5, CSS3, and Vanilla JavaScript (no framework, no build step); all scripts load via plain `<script>` tags in `index.html`
-- **One serverless function**: `api/taste.js` (Vercel, Node, CommonJS) calls the Claude API for the taste card. Everything else is client-side; there is no database
+- **Two serverless functions** (Vercel, Node, CommonJS): `api/taste.js` calls the Claude API for the taste card, and `api/version.js` returns the deployed commit. Everything else is client-side; there is no database
 - **External Services**:
   - Claude API (`claude-sonnet-5-5`, via `@anthropic-ai/sdk`) for the taste card
   - YouTube embeds (iframe) for song clips
   - EmailJS (CDN) for the feedback form
   - Google Analytics 4 and Microsoft Clarity
 - **Image export**: native Canvas 2D API (`js/export.js`), no html2canvas
-- **Runtime dependencies** (function only): `@anthropic-ai/sdk`, `zod`
+- **Runtime dependencies** (taste card function only): `@anthropic-ai/sdk`, `zod`
 - **Dev/test only**: Jest + jsdom (unit), Playwright (E2E), `http-server` (used by Playwright)
 
 ## Project Structure
@@ -56,13 +62,14 @@ kanye-ranker/
 ├── serve.py                    # Local dev server, static only (python3 serve.py, port 8000)
 ├── api/
 │   ├── taste.js                # POST /api/taste: Vercel function for the taste card (origin check, validation, error mapping)
+│   ├── version.js              # GET /version: the deployed commit, polled by the release workflow
 │   └── _lib/                   # Underscore: not routed. taste.js (prompt, Claude call, fallback card), ye-references.js (lyrics, skits and sayings the model may riff on)
 ├── robots.txt, sitemap.xml, llms.txt   # llms.txt: plain-text summary for AI crawlers
 ├── 3a895aad7da92bea2cf467869d9fa77e.txt    # IndexNow key file (public; must match INDEXNOW_KEY in indexnow.yml)
-├── vercel.json                 # Turns Git deployments off for main and claude/** (see Shipping); must never list `live`
+├── vercel.json                 # Turns Git deployments off for main and claude/**, routes /version (see Shipping); must never list `live`
 ├── .vercelignore               # Keeps tests/, scripts/, CLAUDE.md, .env* etc. off the live site
 ├── CNAME                       # Leftover from GitHub Pages
-├── package.json                # Test scripts, plus the function's two dependencies
+├── package.json                # Test scripts, plus the taste card function's two dependencies
 ├── jest.config.js
 ├── playwright.config.js
 ├── css/
@@ -116,11 +123,11 @@ kanye-ranker/
 │   ├── album-covers/
 │   ├── goat.jpeg, goat_circle.png (favicon), kanyealbums.jpg (social preview)
 │   ├── stage/                  # earth.jpg, moon.jpg: NASA public-domain textures for the globe stage
-├── scripts/                    # One-off data maintenance scripts (see scripts/README.md); dev-server.js serves the site plus /api/taste locally
+├── scripts/                    # One-off data maintenance scripts (see scripts/README.md); dev-server.js serves the site plus /api/taste locally; release-live.sh is the release job
 ├── tests/
 │   ├── setup.js                # Jest setup: mocks + loads source files into jsdom
 │   ├── fixtures/test-data.js
-│   ├── unit/                   # Jest: elo, pairing, results, song-request, undo, seo, globe-stage, listen, tier-list, tier-list-export, album-ranker, taste-core, taste-api (Node environment), taste-card-export
+│   ├── unit/                   # Jest: elo, pairing, results, song-request, undo, seo, globe-stage, listen, tier-list, tier-list-export, album-ranker, taste-core, taste-api and version (Node environment), taste-card-export
 │   └── e2e/                    # Playwright: app-flow, button-regression, mobile, song-request, globe-stage, tier-list, album-mode, taste-card (shared helpers in fixtures.js)
 └── docs/                       # Gitignored, local only
     ├── ROADMAP.md
@@ -194,7 +201,7 @@ Each Top 10 row has a "Spotify" link (`open.spotify.com/track/<id>` from `spotif
 
 ## Recent Updates
 
-- Batched deploys (2026-12-25): production builds from `live`, released twice a day instead of on every merge; previews off, with a build check on each PR instead
+- Batched deploys (2026-12-25): production builds from `live`, released twice a day instead of on every merge; previews off, with a build check on each PR instead. The release job confirms each release against `/version` (2026-12-26)
 - Taste card (2026-11-26): "Roast me" / "Gas me up" on song results, written by Claude Sonnet 5.5 in Ye's voice from his own lyrics, skits and tweets, with a real quote, era DNA bars and a share image. First server-side code in the project (`api/taste.js`)
 - Album mode (2026-11-25): rank the 17 albums head to head from the landing page or `/?mode=albums`; album results and tier list after 15 picks; song and album rankings coexist behind a Songs / Albums switch on the results pages. Built for the "kanye album ranker" and "kanye tier list" searches. Vultures 1 cover shrunk from a 3.9MB PNG to a 120KB JPG
 - Search copy tuned from Search Console and Bing data (2026-11-25): title and FAQ now cover album ranking, tier lists, niche songs and "Ye"; Kanye West entity links in the JSON-LD; IndexNow ping on deploy
