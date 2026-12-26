@@ -197,10 +197,10 @@
             const y0 = topPad + R * cosT;
             const ch = Math.round(y0 + ring * R * sinT + R * 0.12);
 
-            const btnH = startBtn.offsetHeight || 64;
+            const btnH = performer.offsetHeight || 64;
             const canvasTop = Math.round(btnH + (narrow ? 64 : 84));
-            // Bottom strip holds the scene label and the album mode button
-            const stageH = canvasTop + ch + 64;
+            // Bottom strip holds the scene label
+            const stageH = canvasTop + ch + 48;
             stage.style.height = stageH + 'px';
 
             const scale = Math.min(window.devicePixelRatio || 1, qualityCap, 900 / cw);
