@@ -380,16 +380,22 @@ describe('buildUserMessage', () => {
     expect(block(message({ top: TOP.slice(0, 5) }), 'just_missed')).toContain('#6 Flashing Lights | Graduation (2007)');
   });
 
-  test('bottom picks are listed worst first as sent, with album and year', () => {
+  test('bottom picks are listed lowest first as sent, each labelled with its place from the bottom', () => {
     const lines = block(message(), 'bottom_picks').split('\n').slice(1);
     expect(lines).toHaveLength(BOTTOM.length);
-    BOTTOM.forEach((id, index) => expect(lines[index].startsWith(expectedSongLine(SONGS.get(id)))).toBe(true));
-    expect(lines[0]).toContain('Closed on Sunday | Jesus Is King (2019)');
+    const labels = ['Last', 'Second to last', 'Third to last'];
+    BOTTOM.forEach((id, index) => expect(lines[index].startsWith(`${labels[index]}: ${expectedSongLine(SONGS.get(id))}`)).toBe(true));
+    expect(lines[0]).toContain('Last: Closed on Sunday | Jesus Is King (2019)');
+  });
+
+  test('a single bottom pick is labelled Last', () => {
+    const lines = block(message({ bottom: BOTTOM.slice(0, 1) }), 'bottom_picks').split('\n').slice(1);
+    expect(lines).toEqual([expect.stringMatching(/^Last: Closed on Sunday \| /)]);
   });
 
   test('bottom picks are introduced as the lowest ranked songs, without claiming how often they lost', () => {
     const intro = block(message(), 'bottom_picks').split('\n')[0];
-    expect(intro).toBe('Ranked lowest of the songs this fan was shown, lowest first:');
+    expect(intro).toBe('The lowest ranked of the songs this fan was shown. Only the first one is last:');
     expect(message()).not.toMatch(/kept picking against/);
   });
 
@@ -446,7 +452,7 @@ describe('buildUserMessage', () => {
     const present = new Set(TOP.map(id => SONGS.get(id).albumId));
     const absent = catalog.albums.filter(album => !present.has(album.id)).map(album => album.name);
     expect(absent.length).toBeGreaterThan(0);
-    expect(block(message(), 'summary').split('\n')).toContain(`Albums with no song in the top 10: ${absent.join(', ')}`);
+    expect(block(message(), 'summary').split('\n')).toContain(`Albums with no song in the top 10 (${absent.length} of the ${catalog.albums.length}): ${absent.join(', ')}`);
   });
 
   test('summary: hit and deep cut counts match the markers on the top songs', () => {
@@ -1173,7 +1179,7 @@ describe('generate', () => {
         ...block(text, 'top_songs').split('\n'),
         ...block(text, 'just_missed').split('\n'),
         ...block(text, 'bottom_picks').split('\n').slice(1)
-      ].map(line => line.replace(/^#\d+ /, '').split(' | ')[0]);
+      ].map(line => line.replace(/^(#\d+|Last:|Second to last:|Third to last:) /, '').split(' | ')[0]);
       const expected = [...TOP, MISSED, ...BOTTOM].map(id => (SONGS.get(id).title === REAL_TITLE ? CENSORED_TITLE : SONGS.get(id).title));
       expect(listed).toEqual(expected);
     });

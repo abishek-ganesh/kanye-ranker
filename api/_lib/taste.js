@@ -131,7 +131,8 @@ function listFacts({ top, bottom, missed }) {
         })),
         hits: popularity('hit'),
         deepCuts: popularity('deep cut'),
-        bottom: bottom.length,
+        // Bottom picks as shown to the model, lowest first
+        lowest: bottom.map(song => censor(song.title)),
         // The near miss is ranked one past the top list; bottom picks have no rank
         ranks: [...top, ...(missed ? [missed] : [])].map((song, index) => ({ title: censor(song.title), rank: index + 1 }))
     };
@@ -204,13 +205,15 @@ function buildUserMessage({ tone, top, bottom, missed }, quoteChoices, random = 
     ];
     if (missed) sections.push(`<just_missed>\n#${top.length + 1} ${songLine(missed)}\n</just_missed>`);
     if (bottom.length) {
-        // Lowest rated is all the browser tells us; a bottom pick may have lost only once
-        sections.push(`<bottom_picks>\nRanked lowest of the songs this fan was shown, lowest first:\n${bottom.map(songLine).join('\n')}\n</bottom_picks>`);
+        // Lowest rated is all the browser tells us; a bottom pick may have lost only once. Each place is
+        // spelled out because real cards called the second-lowest song "dead last"
+        const places = ['Last', 'Second to last', 'Third to last'];
+        sections.push(`<bottom_picks>\nThe lowest ranked of the songs this fan was shown. Only the first one is last:\n${bottom.map((song, index) => `${places[index]}: ${songLine(song)}`).join('\n')}\n</bottom_picks>`);
     }
     sections.push([
         '<summary>',
         `Songs per album in the top ${size}: ${present.map(album => `${album.name} ${album.count} of ${size}`).join(', ')}`,
-        `Albums with no song in the top ${size}: ${absent.map(album => album.name).join(', ') || 'none'}`,
+        `Albums with no song in the top ${size} (${absent.length} of the ${catalog.albums.length}): ${absent.map(album => album.name).join(', ') || 'none'}`,
         `Eras (the site's own groups of albums, shown on the card as bars): ${facts.eras.map(era => `${era.name} (${era.albums.join(', ')}) ${era.count} of ${size}`).join('; ')}`,
         `Biggest hits in the top ${size}: ${hits} of ${size}. Deep cuts: ${deepCuts} of ${size}.`,
         '</summary>'

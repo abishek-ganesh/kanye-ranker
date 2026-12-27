@@ -36,6 +36,13 @@ const HALF_MBDTF = factsFor({
 // A short session: 3 of 6 from Graduation
 const SHORT = factsFor({ top: ["Can't Tell Me Nothing", 'I Wonder', 'Homecoming', 'Ultralight Beam', 'Runaway', "Heard 'Em Say"], bottom: ['Fade', 'Carnival'] });
 
+// One song from each of ten albums, so seven of the 17 albums are missing; Stronger is ranked last
+const SPREAD = factsFor({
+  top: ['Street Lights', 'Hold My Liquor', 'Saint Pablo', 'Spaceship', 'Gone', 'Big Brother', 'Reborn', 'Come to Life', 'Preacher Man', 'Devil in a New Dress'],
+  missed: 'Selah',
+  bottom: ['Stronger', 'Gold Digger', 'Mercy']
+});
+
 describe('the fixtures are the lists the tests describe', () => {
   const count = (facts, name) => facts.albums.find(album => album.name === name).count;
 
@@ -124,6 +131,11 @@ describe('wrongClaim: song counts', () => {
     expect(wrongClaim('Father Stretch My Hands, Pt. 1 songs like that do not sit at #8 by accident.', TWO_GRAD)).toBeNull();
   });
 
+  test('a count with no album or era beside it is not judged: it could be counting anything', () => {
+    expect(wrongClaim('You put Stronger at #1 and then played it safe for nine more picks.', TWO_GRAD)).toBeNull();
+    expect(wrongClaim('Runaway in your bottom three. Four songs I would have carried to the top.', TWO_GRAD)).toBeNull();
+  });
+
   test('a count for an album whose songs sit in the bottom picks or the near miss passes', () => {
     expect(wrongClaim('One Watch the Throne song and it missed. 1 song.', TWO_GRAD)).toBeNull();
   });
@@ -151,6 +163,79 @@ describe('wrongClaim: ranks', () => {
     'Stronger at #1 but Flashing Lights deserved it.'
   ])('a true rank, or a "#1" that is not about the list, passes: %s', line => {
     expect(wrongClaim(line, TWO_GRAD)).toBeNull();
+  });
+});
+
+describe('wrongClaim: which song came last', () => {
+  test.each([
+    ['You ranked Carnival dead last. A song that went to #1 on the Hot 100.', SHORT],
+    ['You put Gold Digger last. I am saying you are wrong.', SPREAD],
+    ['Street Lights at #1 and Gold Digger last.', SPREAD],
+    ['Mercy dead last and you sleep fine.', SPREAD]
+  ])('a bottom pick that is not the lowest is caught when it is called last: %s', (line, facts) => {
+    expect(wrongClaim(line, facts)).toMatch(/last/);
+  });
+
+  test.each([
+    ['You put Fade dead last and Carnival right above it.', SHORT],
+    ['Stronger dead last almost killed me.', SPREAD],
+    ['Preacher Man at #9 but Stronger last.', SPREAD],
+    ['Stronger, Gold Digger and Mercy last. Three classics.', SPREAD],
+    ['Gold Digger and Mercy, last too.', SPREAD],
+    ['Gold Digger at the bottom. At last, a list with nerve.', SPREAD],
+    ['You ranked three of them dead last.', SPREAD],
+    ['Last Call is not even here and you put Gold Digger near the bottom.', SPREAD]
+  ])('the lowest song, a group of bottom picks, or a "last" about something else passes: %s', (line, facts) => {
+    expect(wrongClaim(line, facts)).toBeNull();
+  });
+});
+
+describe('wrongClaim: how many albums are missing', () => {
+  test.each([
+    'Ten albums missing and still one song each.',
+    'You left out nine albums. NINE.',
+    'You skipped 5 albums like they were closed on Sunday.'
+  ])('a wrong number of missing albums is caught: %s', line => {
+    expect(wrongClaim(line, SPREAD)).toMatch(/albums/);
+  });
+
+  test.each([
+    'Seven albums missing and you call it range.',
+    'You left 7 albums out of your top ten.',
+    'Ten albums, ten picks, no repeats.',
+    'I made ten albums before you made this list.',
+    'Seventeen albums and you skipped the best one.'
+  ])('the true number, or a number of albums that is not about missing ones, passes: %s', line => {
+    expect(wrongClaim(line, SPREAD)).toBeNull();
+  });
+});
+
+describe('wrongClaim: lines Claude really wrote for these lists pass when they are true', () => {
+  test.each([
+    ['Stronger and Flashing Lights at #1 and #2. You put Graduation on the podium and still gave it only two spots.', TWO_GRAD],
+    ['Four of your top five are The College Dropout and Late Registration, plus Graduation.', TWO_GRAD],
+    ['Violent Crimes and Feel the Love, last too. You left the ye and Kids See Ghosts albums out of the building completely.', TWO_GRAD],
+    ['Stronger at #1 and Flashing Lights at #2. Graduation gets two of your top spots.', TWO_GRAD],
+    ['Flashing Lights at #2 too. Two Graduation songs up top, and you still left Runaway at the bottom.', TWO_GRAD],
+    ['Seven of your top ten are the biggest hits and five are from one album.', HALF_MBDTF],
+    ['Five of your ten are My Beautiful Dark Twisted Fantasy.', HALF_MBDTF],
+    ['Half your top ten is My Beautiful Dark Twisted Fantasy. You gave one album five slots.', HALF_MBDTF],
+    ['Five Dark Twisted Fantasy songs in your top ten.', HALF_MBDTF],
+    ['You put POWER at #1 and Gold Digger dead last.', HALF_MBDTF],
+    ['Black Skinhead finished #11. One spot from your top 10, and you left it outside.', HALF_MBDTF],
+    ['Carnival at #9 and Ghost Town at #7.', HALF_MBDTF],
+    ['Selah sat at #11, one spot from your top ten, and you let Devil in a New Dress take it.', SPREAD],
+    ['Hold My Liquor at #2, Gone at #5, Preacher Man at #9.', SPREAD],
+    ['Graduation takes three of your top three. Class is in session.', SHORT],
+    ['Three Graduation songs in your top six and not one College Dropout song.', SHORT],
+    ['Half your list is Graduation. Can\'t Tell Me Nothing, I Wonder, Homecoming.', SHORT],
+    ['Ultralight Beam is #4, and I respect it. Runaway at #5 and all.', SHORT]
+  ])('%s', (line, facts) => {
+    expect(wrongClaim(line, facts)).toBeNull();
+  });
+
+  test('"nothing but Graduation" for 3 songs of 6 is caught', () => {
+    expect(wrongClaim('Not one song from The College Dropout in your top six, and you got nothing but Graduation.', SHORT)).toEqual(expect.any(String));
   });
 });
 

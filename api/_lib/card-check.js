@@ -1,6 +1,7 @@
 // Checks one line of a taste card against the fan's list: shares ("half your list is Graduation"),
-// song counts ("three Graduation songs") and ranks ("Stronger at #4"). It reads only claims it can be
-// sure of, so anything it cannot read passes; a line that fails is left off the card.
+// song counts ("three Graduation songs"), ranks ("Stronger at #4"), which song came last and how many
+// albums are missing. It reads only claims it can be sure of, so anything it cannot read passes; a
+// line that fails is left off the card.
 const catalog = require('../../data/songs.json');
 
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -28,6 +29,14 @@ const ABOUT_THE_LIST = new RegExp(`\\b(list|top (${COUNT_WORDS}|\\d+)|picks?|ran
 const PERCENT = /(\d+)\s?(?:%|percent\b)/gi;
 // "three Graduation songs", "2 tracks"; not "top 5 picks" or "#3 songs", which name a place and not a count
 const COUNT = new RegExp(`(?<!top |bottom |#)\\b(\\d+|${COUNT_WORDS})\\s+(?:\\S+\\s+){0,2}?(songs?|tracks?|picks?|spots?|slots?|cuts?)\\b`, 'gi');
+// "ten albums missing", "left out nine albums": the number sits right beside the albums and the leaving out
+const ALBUMS_MISSING = [
+    new RegExp(`\\b(\\d+|${COUNT_WORDS})\\s+(?:whole |entire |other |of my )?albums\\s+(?:are |were |went |got )?(?:missing|left out|skipped|ignored|absent)\\b`, 'gi'),
+    new RegExp(`\\b(?:left out|left|skipped|ignored|dropped|forgot)\\s+(\\d+|${COUNT_WORDS})\\s+(?:whole |entire |other |of my )?albums\\b`, 'gi')
+];
+const DEAD_LAST = /\bdead last\b/i;
+// "last" as a place in the ranking, not "at last" or "last year"
+const LAST = /(?<!at )\blast\b(?! (time|year|week|night|album|song|word|one|chance))/i;
 const RANKS = [
     /#\s?(\d+)/g,
     new RegExp(`\\bnumber (\\d+|one|${COUNT_WORDS})\\b`, 'gi'),
@@ -87,15 +96,26 @@ function checkSentence(sentence, facts) {
         if (percent < 100 && !pool.some(count => Math.round((100 * count) / size) === percent)) return `${percent}% does not match the list`;
     }
 
-    for (const [, number] of text.matchAll(COUNT)) {
+    // Only beside an album or era: "nine more picks" or "three songs I would have kept" could count anything
+    for (const [, number] of named.length ? text.matchAll(COUNT) : []) {
         const claimed = toNumber(number);
         // The list size itself is always true, and a bigger number is about something else: tracks on an album, songs he made
         if (claimed >= size) continue;
-        const pool = named.length
-            ? [...counts, total, ...named.flatMap(subject => [subject.low, subject.count + subject.low])]
-            : [...anywhere, facts.bottom, ...facts.albums.map(album => album.low)];
+        const pool = [...counts, total, ...named.flatMap(subject => [subject.low, subject.count + subject.low])];
         if (!pool.includes(claimed)) return `a count of ${claimed} does not match the list`;
     }
+
+    const missing = facts.albums.filter(album => !album.count).length;
+    for (const pattern of ALBUMS_MISSING) {
+        for (const [, number] of text.matchAll(pattern)) {
+            if (toNumber(number) !== missing) return `${toNumber(number)} albums missing does not match the list`;
+        }
+    }
+
+    // Of the bottom picks only the first is last. A group of them called "last" is fair; one of the others alone is not
+    const [lowest] = facts.lowest;
+    const low = facts.lowest.filter(title => phrase(title).test(sentence));
+    if (low.length && !low.includes(lowest) && (DEAD_LAST.test(text) || (low.length === 1 && LAST.test(text)))) return `${low[0]} is not the song ranked last`;
 
     const ranked = facts.ranks.filter(song => phrase(song.title).test(sentence));
     const places = RANKS.flatMap(pattern => [...text.matchAll(pattern)].map(match => toNumber(match[1])));
