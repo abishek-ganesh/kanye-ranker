@@ -380,11 +380,23 @@ describe('buildUserMessage', () => {
     expect(block(message({ top: TOP.slice(0, 5) }), 'just_missed')).toContain('#6 Flashing Lights | Graduation (2007)');
   });
 
-  test('bottom picks are listed worst first as sent, with album and year', () => {
+  test('bottom picks are listed lowest first as sent, each labelled with its place from the bottom', () => {
     const lines = block(message(), 'bottom_picks').split('\n').slice(1);
     expect(lines).toHaveLength(BOTTOM.length);
-    BOTTOM.forEach((id, index) => expect(lines[index].startsWith(expectedSongLine(SONGS.get(id)))).toBe(true));
-    expect(lines[0]).toContain('Closed on Sunday | Jesus Is King (2019)');
+    const labels = ['Last', 'Second to last', 'Third to last'];
+    BOTTOM.forEach((id, index) => expect(lines[index].startsWith(`${labels[index]}: ${expectedSongLine(SONGS.get(id))}`)).toBe(true));
+    expect(lines[0]).toContain('Last: Closed on Sunday | Jesus Is King (2019)');
+  });
+
+  test('a single bottom pick is labelled Last', () => {
+    const lines = block(message({ bottom: BOTTOM.slice(0, 1) }), 'bottom_picks').split('\n').slice(1);
+    expect(lines).toEqual([expect.stringMatching(/^Last: Closed on Sunday \| /)]);
+  });
+
+  test('bottom picks are introduced as the lowest ranked songs, without claiming how often they lost', () => {
+    const intro = block(message(), 'bottom_picks').split('\n')[0];
+    expect(intro).toBe('The lowest ranked of the songs this fan was shown. Only the first one is last:');
+    expect(message()).not.toMatch(/kept picking against/);
   });
 
   test('just_missed and bottom_picks are left out when there is nothing to put in them', () => {
@@ -395,29 +407,52 @@ describe('buildUserMessage', () => {
     expect(text).toContain('<summary>');
   });
 
-  test('summary: era split matches TasteCore.eraBreakdown of the top songs', () => {
-    expect(block(message(), 'summary')).toContain('Top 10 by era: College Trilogy 30%, Experimental Era 50%, Modern Ye 20%, New Chapter 0%');
-    const five = block(message({ top: TOP.slice(0, 5) }), 'summary');
-    const eras = TasteCore.eraBreakdown(TOP.slice(0, 5).map(id => ALBUMS.get(SONGS.get(id).albumId).year));
-    expect(five).toContain(`Top 5 by era: ${eras.map(era => `${era.name} ${era.percent}%`).join(', ')}`);
+  test('summary: each era is given with its albums and an exact count out of the list size', () => {
+    expect(block(message(), 'summary').split('\n')).toContain(
+      'Eras (the site\'s own groups of albums, shown on the card as bars): '
+      + 'College Trilogy (The College Dropout, Late Registration, Graduation) 3 of 10; '
+      + 'Experimental Era (808s & Heartbreak, My Beautiful Dark Twisted Fantasy, Watch the Throne, Cruel Summer, Yeezus) 5 of 10; '
+      + 'Modern Ye (The Life of Pablo, ye, Kids See Ghosts, Jesus Is King) 2 of 10; '
+      + 'New Chapter (Donda, Donda 2, Vultures 1, Vultures 2, Bully) 0 of 10'
+    );
   });
 
-  test('summary: albums with two or more top songs, most songs first', () => {
-    expect(block(message(), 'summary')).toContain('Albums with two or more songs: My Beautiful Dark Twisted Fantasy (2)');
+  test('summary: era counts match TasteCore.eraBreakdown of the top songs, for a short list too', () => {
+    const five = block(message({ top: TOP.slice(0, 5) }), 'summary');
+    const eras = TasteCore.eraBreakdown(TOP.slice(0, 5).map(id => ALBUMS.get(SONGS.get(id).albumId).year));
+    eras.forEach(era => expect(five).toMatch(new RegExp(`${era.name} \\([^)]+\\) ${era.count} of 5(;|$)`, 'm')));
+  });
+
+  test('summary: every album in the era line is a catalog album, each listed once', () => {
+    const line = block(message(), 'summary').split('\n').find(text => text.startsWith('Eras '));
+    const named = [...line.matchAll(/\(([^)]+)\) \d+ of 10/g)].flatMap(match => match[1].split(', '));
+    expect([...named].sort()).toEqual(catalog.albums.map(album => album.name).sort());
+  });
+
+  test('summary: songs per album as exact counts out of the list size, most songs first', () => {
+    expect(block(message(), 'summary').split('\n')).toContain(
+      'Songs per album in the top 10: My Beautiful Dark Twisted Fantasy 2 of 10, Watch the Throne 1 of 10, Graduation 1 of 10, '
+      + '808s & Heartbreak 1 of 10, Late Registration 1 of 10, The College Dropout 1 of 10, Yeezus 1 of 10, The Life of Pablo 1 of 10, ye 1 of 10'
+    );
     const heavy = ['Stronger', 'Flashing Lights', 'Good Life', 'Runaway', 'POWER', 'Heartless'].map(idOf);
-    expect(block(message({ top: heavy, bottom: [], missed: null }), 'summary'))
-      .toContain('Albums with two or more songs: Graduation (3), My Beautiful Dark Twisted Fantasy (2)');
-    const spread = ['Stronger', 'Runaway', 'Heartless', 'Gold Digger', 'Jesus Walks'].map(idOf);
-    const text = block(message({ top: spread, bottom: [], missed: null }), 'summary');
-    expect(text).toContain('No album has more than one song in the list.');
-    expect(text).not.toContain('Albums with two or more songs');
+    expect(block(message({ top: heavy, bottom: [], missed: null }), 'summary').split('\n'))
+      .toContain('Songs per album in the top 6: Graduation 3 of 6, My Beautiful Dark Twisted Fantasy 2 of 6, 808s & Heartbreak 1 of 6');
+  });
+
+  test('summary: the per-album counts add up to the list size', () => {
+    [ranking(), ranking({ top: TOP.slice(0, 7) }), validate({ tone: 'roast', top: byStreams.slice(20, 30).map(song => song.id) })].forEach(rankingToUse => {
+      const line = block(buildUserMessage(rankingToUse, QUOTE_CHOICES, seeded(2)), 'summary').split('\n').find(text => text.startsWith('Songs per album'));
+      const counts = [...line.matchAll(/ (\d+) of (\d+)/g)];
+      expect(counts.reduce((sum, match) => sum + Number(match[1]), 0)).toBe(rankingToUse.top.length);
+      counts.forEach(match => expect(Number(match[2])).toBe(rankingToUse.top.length));
+    });
   });
 
   test('summary: albums with no top song are exactly the ones missing from the top list', () => {
     const present = new Set(TOP.map(id => SONGS.get(id).albumId));
     const absent = catalog.albums.filter(album => !present.has(album.id)).map(album => album.name);
     expect(absent.length).toBeGreaterThan(0);
-    expect(block(message(), 'summary').split('\n')).toContain(`Albums with no song in the top 10: ${absent.join(', ')}`);
+    expect(block(message(), 'summary').split('\n')).toContain(`Albums with no song in the top 10 (${absent.length} of the ${catalog.albums.length}): ${absent.join(', ')}`);
   });
 
   test('summary: hit and deep cut counts match the markers on the top songs', () => {
@@ -432,15 +467,15 @@ describe('buildUserMessage', () => {
       const lines = block(text, 'top_songs').split('\n');
       const hits = lines.filter(line => line.endsWith(' | hit')).length;
       const deepCuts = lines.filter(line => line.endsWith(' | deep cut')).length;
-      expect(block(text, 'summary')).toContain(`Biggest hits in the top 10: ${hits}. Deep cuts: ${deepCuts}.`);
+      expect(block(text, 'summary')).toContain(`Biggest hits in the top 10: ${hits} of 10. Deep cuts: ${deepCuts} of 10.`);
     });
   });
 
   test('the 10 most streamed songs are all hits, the 10 least streamed all deep cuts, the middle neither', () => {
     const summaryFor = songs => block(buildUserMessage(validate({ tone: 'roast', top: songs.map(song => song.id) }), QUOTE_CHOICES, seeded(3)), 'summary');
-    expect(summaryFor(byStreams.slice(0, 10))).toContain('Biggest hits in the top 10: 10. Deep cuts: 0.');
-    expect(summaryFor(byStreams.slice(-10))).toContain('Biggest hits in the top 10: 0. Deep cuts: 10.');
-    expect(summaryFor(byStreams.slice(60, 70))).toContain('Biggest hits in the top 10: 0. Deep cuts: 0.');
+    expect(summaryFor(byStreams.slice(0, 10))).toContain('Biggest hits in the top 10: 10 of 10. Deep cuts: 0 of 10.');
+    expect(summaryFor(byStreams.slice(-10))).toContain('Biggest hits in the top 10: 0 of 10. Deep cuts: 10 of 10.');
+    expect(summaryFor(byStreams.slice(60, 70))).toContain('Biggest hits in the top 10: 0 of 10. Deep cuts: 0 of 10.');
   });
 
   describe('censored title', () => {
@@ -493,10 +528,10 @@ describe('buildUserMessage', () => {
   describe('lead', () => {
     const ROAST_ONLY = [/missing/i, /bottom/i, /just missed/i, /left out/i, /ranked low/i];
 
-    test('roast can lead with any angle: #1, a dominant album, a missing album, the bottom picks, the near miss', () => {
+    test('roast can lead with any angle: #1, an album with several songs, a missing album, the bottom picks, the near miss', () => {
       const leads = allLeads(ranking());
       expect(leads).toContain(`their #1 pick, ${CENSORED_TITLE}`);
-      expect(leads).toContain('how much of the list is My Beautiful Dark Twisted Fantasy');
+      expect(leads).toContain('the 2 songs from My Beautiful Dark Twisted Fantasy in their top 10');
       expect(leads).toContain('an album that is missing from the list');
       expect(leads).toContain('what they ranked at the bottom');
       expect(leads).toContain('the song that just missed, Flashing Lights');
@@ -516,10 +551,10 @@ describe('buildUserMessage', () => {
       });
     });
 
-    test('hype still has the #1 pick and the dominant album to lead with', () => {
+    test('hype still has the #1 pick and the album with several songs to lead with', () => {
       const leads = allLeads(ranking({ tone: 'hype' }));
       expect(leads).toContain(`their #1 pick, ${CENSORED_TITLE}`);
-      expect(leads).toContain('how much of the list is My Beautiful Dark Twisted Fantasy');
+      expect(leads).toContain('the 2 songs from My Beautiful Dark Twisted Fantasy in their top 10');
     });
 
     test('every hype lead is also a roast lead for the same list', () => {
@@ -536,19 +571,33 @@ describe('buildUserMessage', () => {
       });
     });
 
-    test('no dominant album means no "how much of the list" lead', () => {
+    test('no album with two or more songs means no album lead', () => {
       const spread = ['Stronger', 'Runaway', 'Heartless', 'Gold Digger', 'Jesus Walks'].map(idOf);
-      [...allLeads(ranking({ top: spread }))].forEach(lead => expect(lead).not.toMatch(/how much of the list/));
+      [...allLeads(ranking({ top: spread }))].forEach(lead => expect(lead).not.toMatch(/songs from/));
+    });
+
+    test('no lead asks "how much" or "how many": each one states the exact count it is about', () => {
+      const rankings = [
+        ranking(), ranking({ tone: 'hype' }), ranking({ top: TOP.slice(0, 6) }),
+        validate({ tone: 'roast', top: byStreams.slice(0, 10).map(song => song.id) }),
+        validate({ tone: 'hype', top: byStreams.slice(-10).map(song => song.id) })
+      ];
+      rankings.forEach(rankingToUse => [...allLeads(rankingToUse)].forEach(lead => expect(lead).not.toMatch(/how (much|many)/i)));
+    });
+
+    test('the album lead gives the real count and list size for a short list', () => {
+      const heavy = ['Stronger', 'Flashing Lights', 'Good Life', 'Runaway', 'POWER', 'Heartless'].map(idOf);
+      expect(allLeads(ranking({ top: heavy, bottom: [], missed: null }))).toContain('the 3 songs from Graduation in their top 6');
     });
 
     test('an all-hits list can lead with the hits, an all-deep-cuts list with the deep cuts, in both tones', () => {
       TasteCore.TONES.forEach(tone => {
         const hits = allLeads(validate({ tone, top: byStreams.slice(0, 10).map(song => song.id) }));
-        expect(hits).toContain('how many of the picks are the biggest hits');
-        expect(hits).not.toContain('how many of the picks are deep cuts');
+        expect(hits).toContain('that 10 of their top 10 are his biggest hits');
+        [...hits].forEach(lead => expect(lead).not.toMatch(/deep cuts/));
         const deep = allLeads(validate({ tone, top: byStreams.slice(-10).map(song => song.id) }));
-        expect(deep).toContain('how many of the picks are deep cuts');
-        expect(deep).not.toContain('how many of the picks are the biggest hits');
+        expect(deep).toContain('that 10 of their top 10 are deep cuts');
+        [...deep].forEach(lead => expect(lead).not.toMatch(/biggest hits/));
       });
     });
 
@@ -1012,6 +1061,57 @@ describe('generate', () => {
     expect(firstListed).toBe(`0. ${card.quote}`);
   });
 
+  describe('lines that misstate the list', () => {
+    // TOP has two My Beautiful Dark Twisted Fantasy songs of ten, and POWER at #3
+    const WRONG = 'Half your list is My Beautiful Dark Twisted Fantasy.';
+    const TRUE = 'You put POWER third. No one man should have all that power.';
+
+    test('a line with a share that is not true of the list is left off the card and returned as dropped', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, TRUE, 'Runaway second. Run away fast as you can.'] }));
+      const result = await generate(ranking(), { client, random: seeded(1) });
+      expect(result.card.lines).toEqual([TRUE, 'Runaway second. Run away fast as you can.']);
+      expect(result.card.fallback).toBe(false);
+      expect(result.dropped).toEqual([{ line: WRONG, reason: expect.stringMatching(/half/i) }]);
+    });
+
+    test('a wrong rank is dropped too', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [TRUE, 'Stronger at #9 is a crime.'] }));
+      const result = await generate(ranking(), { client, random: seeded(1) });
+      expect(result.card.lines).toEqual([TRUE]);
+      expect(result.dropped.map(entry => entry.line)).toEqual(['Stronger at #9 is a crime.']);
+    });
+
+    test('a dropped line does not use up one of the 3 slots', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, 'One.', 'Two.', 'Three.'] }));
+      const { card } = await generate(ranking(), { client, random: seeded(1) });
+      expect(card.lines).toEqual(['One.', 'Two.', 'Three.']);
+    });
+
+    test('when every line misstates the list the fallback card is shown', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, 'Four Graduation songs. FOUR.'] }));
+      const result = await generate(ranking({ tone: 'hype' }), { client, random: seeded(1) });
+      expect(result.card).toEqual(fallbackCard('hype'));
+      expect(result.dropped).toHaveLength(2);
+    });
+
+    test('the same line is kept for a list it is true of', async () => {
+      const heavy = ['Runaway', 'POWER', 'Monster', 'Gorgeous', 'Dark Fantasy', 'Stronger', 'Heartless', 'Gold Digger', 'Jesus Walks', 'Bound 2'].map(idOf);
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, 'Second line.'] }));
+      const result = await generate(ranking({ top: heavy, bottom: [], missed: null }), { client, random: seeded(1) });
+      expect(result.card.lines).toEqual([WRONG, 'Second line.']);
+      expect(result.dropped).toEqual([]);
+    });
+
+    test('nothing is dropped from a card with no checkable claim, a refusal or an unparsed reply', async () => {
+      const good = await generate(ranking(), { client: fakeClient(reply(GOOD_OUTPUT)), random: seeded(1) });
+      expect(good.dropped).toEqual([]);
+      const refused = await generate(ranking(), { client: fakeClient(reply(null, { stop_reason: 'refusal' })), random: seeded(1) });
+      expect(refused.dropped).toEqual([]);
+      const unparsed = { beta: { messages: { parse: jest.fn().mockRejectedValue(new Anthropic.AnthropicError('Failed to parse structured output')) } } };
+      expect((await generate(ranking(), { client: unparsed, random: seeded(1) })).dropped).toEqual([]);
+    });
+  });
+
   test('SDK errors propagate unchanged', async () => {
     const rateLimited = apiError(429, 'rate_limit_error');
     const failing = { beta: { messages: { parse: jest.fn().mockRejectedValue(rateLimited) } } };
@@ -1079,7 +1179,7 @@ describe('generate', () => {
         ...block(text, 'top_songs').split('\n'),
         ...block(text, 'just_missed').split('\n'),
         ...block(text, 'bottom_picks').split('\n').slice(1)
-      ].map(line => line.replace(/^#\d+ /, '').split(' | ')[0]);
+      ].map(line => line.replace(/^(#\d+|Last:|Second to last:|Third to last:) /, '').split(' | ')[0]);
       const expected = [...TOP, MISSED, ...BOTTOM].map(id => (SONGS.get(id).title === REAL_TITLE ? CENSORED_TITLE : SONGS.get(id).title));
       expect(listed).toEqual(expected);
     });
@@ -1164,6 +1264,11 @@ describe('SYSTEM_PROMPT', () => {
 
   test('names the three fields of the output schema', () => {
     ['archetype', 'lines', 'quote_index'].forEach(field => expect(SYSTEM_PROMPT).toMatch(new RegExp(`^- ${field}: `, 'm')));
+  });
+
+  test('says that counts and shares on the card must match the list, with the "half your list" case as the example', () => {
+    expect(SYSTEM_PROMPT).toContain('Every number, share and position on the card has to agree with it');
+    expect(SYSTEM_PROMPT).toContain('never "half your list"');
   });
 
   test('does not contain the uncensored title', () => {
@@ -1363,6 +1468,26 @@ describe('POST /api/taste handler', () => {
     expect(res.body).toEqual(CARD);
     expect(res.body).not.toHaveProperty('usage');
     expect(res.body).not.toHaveProperty('stopReason');
+  });
+
+  test('a line dropped for a wrong fact is logged with its reason and never sent to the browser', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    generateSpy.mockResolvedValue({ card: CARD, usage: {}, stopReason: 'end_turn', dropped: [{ line: 'Half your list is Graduation.', reason: '"half" does not match the list' }] });
+    const res = fakeRes();
+    await handler(post(body()), res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual(CARD);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0].join(' ')).toContain('Half your list is Graduation.');
+    expect(warn.mock.calls[0].join(' ')).toContain('"half" does not match the list');
+  });
+
+  test('nothing is logged when no line was dropped', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await handler(post(body()), fakeRes());
+    generateSpy.mockResolvedValue({ card: CARD, usage: {}, stopReason: 'end_turn', dropped: [] });
+    await handler(post(body()), fakeRes());
+    expect(warn).not.toHaveBeenCalled();
   });
 
   test('a fallback card is still a 200', async () => {
