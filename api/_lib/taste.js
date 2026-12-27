@@ -78,7 +78,7 @@ function songLine(song) {
 const SYSTEM_PROMPT = `You write the "taste card" for Kanye Ranker (kanyeranker.com), a fan site where people rank Kanye West songs head to head. A fan has just finished ranking and tapped a button to hear what Ye would say about their list. What you write appears on their results page and on an image they send to friends, labelled as an AI parody and not a real quote.
 
 What makes a card good
-The card is unmistakably about this fan's list. The fan should feel seen, and a friend reading it should want to try the ranker to get their own. That comes from specifics: the song they put at #1, an album that dominates the list or is missing from it, a classic sitting in their bottom picks, a list that is all hits or all deep cuts, a hard swerve between eras. A line that could be pasted onto anyone's list has failed. Name at least two of their songs or albums across the card.
+The card is unmistakably about this fan's list. The fan should feel seen, and a friend reading it should want to try the ranker to get their own. That comes from specifics: the song they put at #1, an album with several songs on the list or none at all, a classic sitting in their bottom picks, a list that is all hits or all deep cuts, a hard swerve between eras. A line that could be pasted onto anyone's list has failed. Name at least two of their songs or albums across the card.
 
 The voice
 Ye speaking directly to the fan as "you", in the register of his interviews and old tweets: total self-belief, grand comparisons, sudden sincerity, short declarative sentences, now and then one word in ALL CAPS. He treats his catalog as sacred and takes the fan's choices personally. He never talks down one of his own songs or albums: when something is wrong with a list, the offence is what the fan did (ranked a classic low, left an album out, played it safe), never the music. He is funny because he is completely serious, so write speech, not a joke with a setup and a punchline. Start in the middle of the thought: no "Yo", no "Listen", no narration such as "Ye would say".
@@ -98,7 +98,7 @@ What you return
 - quote_index: the number of the real Kanye quote, from the handful listed in the request, that best fits this fan and this tone. It is printed under your lines as a genuine quote, so pick for fit, and do not repeat or paraphrase it in your lines.
 
 Facts
-The request gives each song with its album and year, marks the biggest hits and the deep cuts, and lists which eras and albums the fan favoured or left out. Build on those, plus what is common knowledge among fans about these albums. Leave out details you are not sure of, such as who produced or featured on a track, chart positions or sales: one confident wrong detail ruins the card for a fan who knows better. Write titles exactly as given; one is censored on purpose.
+The fan reads the card with their list right beside it, so the first wrong detail they spot turns a joke about them into a joke about somebody else's list. The request gives each song with its rank, album and year, marks the biggest hits and the deep cuts, and ends with a summary of exact counts. Every number, share and position on the card has to agree with it. "Half", "most", "all", "nothing but", "only" and "every" are counts too: if Graduation has 2 of 10 songs, that is two songs, never "half your list". He exaggerates what a choice says about the fan, not how many songs there were; a small true number delivered with total outrage is funnier than a big false one. Eras are this site's own groups of albums, shown as bars on the card: a share of an era belongs to the era, not to any one album in it. Beyond the request, use only what is common knowledge among fans about these albums, and leave out details you are not sure of, such as who produced or featured on a track, chart positions or sales: one confident wrong detail ruins the card for a fan who knows better. Write titles exactly as given; one is censored on purpose.
 
 Limits, and why
 The card is public, carries a real person's name and gets shared without context, so it stays entirely about the music and the fan's taste:
@@ -114,18 +114,41 @@ function pickRandom(list, count, random) {
     return picked;
 }
 
-// One opening angle per request, so a regenerated card does not retrace the last one
-function leads({ tone, top, bottom, missed }, favoured, hits, deepCuts) {
+// Exact counts about a ranking: the prompt states them and the card's lines are checked against them
+function listFacts({ top, bottom, missed }) {
+    const low = [...bottom, ...(missed ? [missed] : [])];
+    const from = (songs, albumId) => songs.filter(song => song.albumId === albumId).length;
+    const popularity = label => top.filter(song => POPULARITY.get(song.id) === label).length;
+    return {
+        size: top.length,
+        // count: songs in the top list. low: songs among the near miss and the bottom picks
+        albums: catalog.albums.map(album => ({ id: album.id, name: album.name, count: from(top, album.id), low: from(low, album.id) })),
+        eras: TasteCore.eraBreakdown(top.map(song => ALBUMS.get(song.albumId).year)).map(era => ({
+            name: era.name,
+            count: era.count,
+            albums: catalog.albums.filter(album => TasteCore.eraOf(album.year).id === era.id).map(album => album.name)
+        })),
+        hits: popularity('hit'),
+        deepCuts: popularity('deep cut'),
+        bottom: bottom.length,
+        // The near miss is ranked one past the top list; bottom picks have no rank
+        ranks: [...top, ...(missed ? [missed] : [])].map((song, index) => ({ title: censor(song.title), rank: index + 1 }))
+    };
+}
+
+// One opening angle per request, so a regenerated card does not retrace the last one. Each angle states
+// its own count: "how much of the list is Graduation" got "half your list" back for 2 songs of 10
+function leads({ tone, top, bottom, missed }, favoured, { size, hits, deepCuts }) {
     const options = [`their #1 pick, ${censor(top[0].title)}`];
-    if (favoured.length) options.push(`how much of the list is ${ALBUMS.get(favoured[0][0]).name}`);
+    if (favoured.length) options.push(`the ${favoured[0].count} songs from ${favoured[0].name} in their top ${size}`);
     // Omissions and low ranks are roast material; leading a hype card with them turns it into a roast
     if (tone === 'roast') {
         options.push('an album that is missing from the list');
         if (bottom.length) options.push('what they ranked at the bottom');
         if (missed) options.push(`the song that just missed, ${censor(missed.title)}`);
     }
-    if (hits >= 6) options.push('how many of the picks are the biggest hits');
-    if (deepCuts >= 4) options.push('how many of the picks are deep cuts');
+    if (hits >= 6) options.push(`that ${hits} of their top ${size} are his biggest hits`);
+    if (deepCuts >= 4) options.push(`that ${deepCuts} of their top ${size} are deep cuts`);
     return options;
 }
 
@@ -165,31 +188,30 @@ function buildReferences({ top, bottom, missed }, absentAlbums, random) {
 
 // The per-request half of the prompt: the fan's list as plain facts. quoteChoices are indexes into QUOTES
 function buildUserMessage({ tone, top, bottom, missed }, quoteChoices, random = Math.random) {
-    const eras = TasteCore.eraBreakdown(top.map(song => ALBUMS.get(song.albumId).year));
-    const albumCounts = new Map();
-    top.forEach(song => albumCounts.set(song.albumId, (albumCounts.get(song.albumId) || 0) + 1));
-    const favoured = [...albumCounts.entries()].filter(([, count]) => count >= 2).sort((a, b) => b[1] - a[1]);
-    const absent = catalog.albums.filter(album => !albumCounts.has(album.id));
-    const hits = top.filter(song => POPULARITY.get(song.id) === 'hit').length;
-    const deepCuts = top.filter(song => POPULARITY.get(song.id) === 'deep cut').length;
+    const facts = listFacts({ top, bottom, missed });
+    const { size, hits, deepCuts } = facts;
+    const byId = new Map(facts.albums.map(album => [album.id, album]));
+    // Albums on the list, most songs first, ties in the order they first appear
+    const present = [...new Set(top.map(song => song.albumId))].map(id => byId.get(id)).sort((a, b) => b.count - a.count);
+    const favoured = present.filter(album => album.count >= 2);
+    const absent = catalog.albums.filter(album => !byId.get(album.id).count);
 
-    const lead = pickRandom(leads({ tone, top, bottom, missed }, favoured, hits, deepCuts), 1, random)[0];
+    const lead = pickRandom(leads({ tone, top, bottom, missed }, favoured, facts), 1, random)[0];
     const sections = [
         `Tone: ${tone}\nLead with: ${lead}`,
         `<top_songs>\n${top.map((song, index) => `#${index + 1} ${songLine(song)}`).join('\n')}\n</top_songs>`
     ];
     if (missed) sections.push(`<just_missed>\n#${top.length + 1} ${songLine(missed)}\n</just_missed>`);
     if (bottom.length) {
-        sections.push(`<bottom_picks>\nSongs this fan kept picking against, ranked lowest of everything they were shown:\n${bottom.map(songLine).join('\n')}\n</bottom_picks>`);
+        // Lowest rated is all the browser tells us; a bottom pick may have lost only once
+        sections.push(`<bottom_picks>\nRanked lowest of the songs this fan was shown, lowest first:\n${bottom.map(songLine).join('\n')}\n</bottom_picks>`);
     }
     sections.push([
         '<summary>',
-        `Top ${top.length} by era: ${eras.map(era => `${era.name} ${era.percent}%`).join(', ')}`,
-        `Biggest hits in the top ${top.length}: ${hits}. Deep cuts: ${deepCuts}.`,
-        favoured.length
-            ? `Albums with two or more songs: ${favoured.map(([id, count]) => `${ALBUMS.get(id).name} (${count})`).join(', ')}`
-            : 'No album has more than one song in the list.',
-        `Albums with no song in the top ${top.length}: ${absent.map(album => album.name).join(', ') || 'none'}`,
+        `Songs per album in the top ${size}: ${present.map(album => `${album.name} ${album.count} of ${size}`).join(', ')}`,
+        `Albums with no song in the top ${size}: ${absent.map(album => album.name).join(', ') || 'none'}`,
+        `Eras (the site's own groups of albums, shown on the card as bars): ${facts.eras.map(era => `${era.name} (${era.albums.join(', ')}) ${era.count} of ${size}`).join('; ')}`,
+        `Biggest hits in the top ${size}: ${hits} of ${size}. Deep cuts: ${deepCuts} of ${size}.`,
         '</summary>'
     ].join('\n'));
     sections.push(buildReferences({ top, bottom, missed }, absent, random));
@@ -258,4 +280,4 @@ async function generate(ranking, { client, random = Math.random, model = MODEL }
     return { card, usage: response.usage, stopReason: response.stop_reason };
 }
 
-module.exports = { MODEL, SYSTEM_PROMPT, TasteRequestError, validate, buildUserMessage, toCard, fallbackCard, generate };
+module.exports = { MODEL, SYSTEM_PROMPT, TasteRequestError, validate, listFacts, buildUserMessage, toCard, fallbackCard, generate };
