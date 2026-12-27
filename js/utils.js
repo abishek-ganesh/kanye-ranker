@@ -267,6 +267,15 @@ function flashShareResult(button, method) {
     button.shareResultTimer = setTimeout(() => { button.textContent = button.dataset.label; }, 3000);
 }
 
+// Comparator for song objects, best first. Every song list sorts with it (Top 10, tier list, album
+// ranking, taste card) so they agree: rating, then the stronger opponents (EloRating.rankingOrder),
+// then Spotify streams. The tie-breaks carry a short ranking, where most songs have been seen once
+// and sit on one of two ratings; plain catalog order used to fill those ties with the oldest albums
+function songOrder(elo, songRatings) {
+    const byRating = elo.rankingOrder(songRatings);
+    return (a, b) => byRating(a.id, b.id) || ((b.spotifyStreams || 0) - (a.spotifyStreams || 0));
+}
+
 // Export utilities for use in other modules
 window.KanyeUtils = {
     // Comparisons needed before "I'm Done" unlocks results (index.html hard-codes the 20 milestone label)
@@ -281,6 +290,7 @@ window.KanyeUtils = {
     shareOrDownloadFile,
     shareOrCopyImage,
     flashShareResult,
+    songOrder,
     trackAnalytics,
     safeQuerySelector,
     safeQuerySelectorAll,

@@ -380,6 +380,42 @@ describe('items', () => {
   });
 });
 
+describe('ranked', () => {
+  // Forces the next pair, then picks the first album of it
+  function beat(core, winner, loser) {
+    core.pending = [winner, loser];
+    core.choose(winner);
+  }
+
+  test('best first, unseen albums last in constructor order', () => {
+    const core = make(['a', 'b', 'c', 'd']);
+    beat(core, 'c', 'b');
+    expect(core.ranked()).toEqual([
+      { id: 'c', score: 1524 },
+      { id: 'b', score: 1476 },
+      { id: 'a', score: null },
+      { id: 'd', score: null }
+    ]);
+  });
+
+  test('equal ratings: the album that faced the stronger opponents ranks higher', () => {
+    const core = make(['a', 'b', 'c', 'd', 'e']);
+    beat(core, 'a', 'b');
+    beat(core, 'c', 'd');
+    beat(core, 'd', 'e');
+    // a and c both sit on 1524, but c beat d (now 1502) and a beat b (1476)
+    expect(core.rating('a')).toBe(core.rating('c'));
+    expect(core.ranked().map(i => i.id)).toEqual(['c', 'a', 'd', 'b', 'e']);
+  });
+
+  test('holds the same albums and scores as items()', () => {
+    const core = make();
+    for (let i = 0; i < 15; i++) core.choose(core.current()[0]);
+    const byId = list => [...list].sort((x, y) => x.id.localeCompare(y.id));
+    expect(byId(core.ranked())).toEqual(byId(core.items()));
+  });
+});
+
 describe('reset', () => {
   test('clears ratings, comparisons, skips, history and the pending pair', () => {
     const core = make();

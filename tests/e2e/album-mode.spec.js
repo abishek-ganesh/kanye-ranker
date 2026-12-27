@@ -239,12 +239,12 @@ test.describe('Album results', () => {
     const titles = await albumRankingTitles(page);
     expect([...titles].sort()).toEqual([...ALBUM_NAMES].sort());
 
-    // Rows follow the head-to-head ratings, highest first
-    const expected = await page.evaluate(() => window.kanyeApp.albumRanker.items()
-      .map(({ id, score }) => ({ id, score }))
-      .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity))
-      .map(({ id }) => window.kanyeApp.albums.get(id).name));
-    expect(titles).toEqual(expected);
+    // Rows follow the head-to-head ratings, highest first (equal ratings: see AlbumRankerCore.ranked)
+    const ranked = await page.evaluate(() => window.kanyeApp.albumRanker.ranked()
+      .map(({ id, score }) => ({ name: window.kanyeApp.albums.get(id).name, score })));
+    expect(titles).toEqual(ranked.map(({ name }) => name));
+    const scores = ranked.map(({ score }) => score ?? -Infinity);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
 
     for (let i = 0; i < 17; i++) {
       const item = rows.nth(i);

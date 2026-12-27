@@ -82,6 +82,18 @@
             return this.ids.map(id => ({ id, score: this.comparisonCount(id) > 0 ? this.rating(id) : null }));
         }
 
+        // items() best first, for the album results and the tier list: rating, then the stronger
+        // opponents (EloRating.rankingOrder), then constructor order. Unseen albums go last
+        ranked() {
+            const order = this.elo.rankingOrder(this.ratings);
+            return this.items()
+                .map((item, i) => ({ item, i }))
+                .sort((x, y) => ((x.item.score === null) - (y.item.score === null))
+                    || order(x.item.id, y.item.id)
+                    || (x.i - y.i))
+                .map(({ item }) => item);
+        }
+
         shuffled(list) {
             const out = [...list];
             for (let i = out.length - 1; i > 0; i--) {
