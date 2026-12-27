@@ -234,6 +234,39 @@ describe('wrongClaim: lines Claude really wrote for these lists pass when they a
     expect(wrongClaim(line, facts)).toBeNull();
   });
 
+  // Every line here was true and was dropped by the first version of the check ([quote] stands in for a lyric)
+  test.each([
+    ['Five Fantasy songs in your top 10 and not one Yeezus. You said "[quote]" and then picked favorites.', HALF_MBDTF],
+    ['Five Fantasy songs, and not one from The College Dropout. "[quote]" is what you should be saying.', HALF_MBDTF],
+    ['Carnival in your top 10 and Vultures 1 hit #1 after 13 years. Your ear was early. [quote].', HALF_MBDTF],
+    ['Carnival in your top ten, a #1 song after 13 years. You hear the future and you ranked it like it.', HALF_MBDTF],
+    ['"I ain\'t saying you\'re a gold digger," but Gold Digger is second to last. You took the Late Registration hit and sent it to the basement.', SPREAD],
+    ['"I ain\'t saying you\'re a hit dodger," but Gold Digger is second to last and only one of your top 10 is a hit. I\'m just saying.', SPREAD],
+    ['"I ain\'t saying you\'re a gold digger," but you ranked Gold Digger second to last. [quote] on this list!', SPREAD],
+    ['You ain\'t saying Gold Digger is bad, you just ranked it second to last. [quote] Between you and the classics!', SPREAD],
+    ['You put Gold Digger second to last. "I ain\'t saying you\'re a bad ranker," but Broke Phi Broke would have taken you in.', SPREAD],
+    ['Gold Digger second to last, Mercy third to last. You want a prenup with your own favorite artist.', SPREAD],
+    ['Carnival went to #1 for the first time in 13 years and you gave it second to last. "[quote]" no.', SHORT],
+    ['Fade dead last? Carnival second to last? "[quote]?" Nobody, so you did it to yourself.', SHORT],
+    ['Carnival is your second-to-last pick. [quote] from that ranking, because I take it personally.', SHORT],
+    ['Fade dead last. Carnival second to last. [quote], I need to lie down.', SHORT],
+    ['Carnival is your second to last. Fade is dead last. [quote], or just the hits?', SHORT],
+    ['Fade dead last? Carnival second to last? You buried a #1 hit, and [quote] about it.', SHORT],
+    ['Three of your top six are Graduation. I Wonder, Homecoming, and that #1. You do [quote]. Constantly. Good.', SHORT]
+  ])('a true line the first version dropped: %s', (line, facts) => {
+    expect(wrongClaim(line, facts)).toBeNull();
+  });
+
+  test('a chart position beside a song title is not read as its rank on the list', () => {
+    expect(wrongClaim('Carnival is #1 on the Hot 100 and you put it ninth.', HALF_MBDTF)).toBeNull();
+  });
+
+  test('a rank is only judged right beside the song it is given to', () => {
+    expect(wrongClaim('Stronger and Flashing Lights at #1 and #2.', TWO_GRAD)).toBeNull();
+    expect(wrongClaim('Stronger at #1 and Flashing Lights at #3.', TWO_GRAD)).toMatch(/3/);
+    expect(wrongClaim('You ranked Hold My Liquor #2 and Gone #6.', SPREAD)).toMatch(/6/);
+  });
+
   test('"nothing but Graduation" for 3 songs of 6 is caught', () => {
     expect(wrongClaim('Not one song from The College Dropout in your top six, and you got nothing but Graduation.', SHORT)).toEqual(expect.any(String));
   });
