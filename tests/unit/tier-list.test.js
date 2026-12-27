@@ -55,12 +55,27 @@ describe('bucket', () => {
     });
   });
 
-  test('tied scores land in the same tier', () => {
-    const items = scored(30);
-    // i2 is the last S at 30 items; tie i3 with it
-    items[3].score = items[2].score;
-    const tiers = TierListCore.bucket(items);
-    expect(tiers.get('i3')).toBe(tiers.get('i2'));
+  test('a short ranking, where most songs share two ratings, still fills every tier', () => {
+    // Ratings from a real 22-pick session: 26 of 35 songs sat on 1524 (won once) or 1476 (lost once).
+    // While ties shared a tier this board came out 14 / 0 / 20 / 0 / 1
+    const ratings = [
+      1550, 1548, 1546, ...Array(11).fill(1524), 1502, 1502, 1498, 1498, 1478, ...Array(15).fill(1476), 1474
+    ];
+    const board = new TierListCore().build('songs', ratings.map((score, i) => ({ id: `i${i}`, score })));
+    expect(counts(board)).toEqual({ S: 4, A: 7, B: 10, C: 9, D: 5, unranked: 0 });
+  });
+
+  test('tied scores keep the order they arrived in, so the caller decides ties', () => {
+    const items = ['x', 'y', 'z', 'w', 'v'].map(id => ({ id, score: 1500 }));
+    const board = new TierListCore().build('songs', items);
+    expect(TIERS.map(t => board[t])).toEqual([['x'], ['y'], ['z'], ['w'], ['v']]);
+  });
+
+  test('the split depends only on how many items there are, never on their scores', () => {
+    [5, 17, 34, 60].forEach(n => {
+      const flat = Array.from({ length: n }, (_, i) => ({ id: `i${i}`, score: 1500 }));
+      expect(counts(new TierListCore().build('songs', flat))).toEqual(counts(new TierListCore().build('songs', scored(n))));
+    });
   });
 
   test('empty input gives an empty board', () => {
@@ -179,6 +194,7 @@ describe('revealOrder', () => {
 describe('KanyeRankerApp.getTierListItems', () => {
   const getTierListItems = window.KanyeRankerApp.prototype.getTierListItems;
   const getTopAlbums = window.KanyeRankerApp.prototype.getTopAlbums;
+  const getTopSongs = window.KanyeRankerApp.prototype.getTopSongs;
 
   function ctxWithComparisons(pairs) {
     const elo = new window.EloRating(32);
@@ -206,6 +222,15 @@ describe('KanyeRankerApp.getTierListItems', () => {
     expect(items.find(i => i.id === s2.id)).toBeUndefined();
   });
 
+  test('songs come best first, in the same order as the Top 10', () => {
+    const [s0, s1, s2, s3] = TEST_SONGS;
+    const ctx = ctxWithComparisons([[s0.id, s1.id], [s2.id, s3.id]]);
+    const items = getTierListItems.call(ctx, 'songs');
+    const top = getTopSongs.call(ctx, TEST_SONGS.length).filter(song => ctx.elo.getComparisonCount(song.id) > 0);
+    expect(items.map(i => i.id)).toEqual(top.map(song => song.id));
+    expect(items[0].id).toBe(s2.id);
+  });
+
   test('albums: every album present, unscored when under 2 compared songs', () => {
     const byAlbum = {};
     TEST_SONGS.forEach(s => { (byAlbum[s.albumId] = byAlbum[s.albumId] || []).push(s); });
@@ -215,12 +240,22 @@ describe('KanyeRankerApp.getTierListItems', () => {
     const ctx = ctxWithComparisons([[a1.id, b1.id], [a2.id, b2.id]]);
     const items = getTierListItems.call(ctx, 'albums');
 
-    expect(items.map(i => i.id)).toEqual(TEST_ALBUMS.map(a => a.id));
+    expect(items.map(i => i.id).sort()).toEqual(TEST_ALBUMS.map(a => a.id).sort());
     expect(typeof items.find(i => i.id === albumA).score).toBe('number');
     expect(typeof items.find(i => i.id === albumB).score).toBe('number');
     items
       .filter(i => i.id !== albumA && i.id !== albumB)
       .forEach(i => expect(i.score).toBeNull());
+  });
+
+  test('albums: ranked ones first in the order of the album ranking, then the rest in release order', () => {
+    const songsOf = id => TEST_SONGS.filter(s => s.albumId === id);
+    const [cd1, cd2] = songsOf('cd');
+    const [mb1, mb2] = songsOf('mbdtf');
+    // MBDTF wins both, so it outranks The College Dropout, which comes first in the catalog
+    const ctx = ctxWithComparisons([[mb1.id, cd1.id], [mb2.id, cd2.id]]);
+    const items = getTierListItems.call(ctx, 'albums');
+    expect(items.map(i => i.id)).toEqual(['mbdtf', 'cd', 'yeezus', 'tlop', 'donda', 'v1']);
   });
 
   test('getTopAlbums still defaults to 10 for existing callers', () => {

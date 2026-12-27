@@ -82,6 +82,20 @@ test.describe('Tier list entry and reveal', () => {
     await expect(page.locator('#results-screen')).toBeHidden();
   });
 
+  test('a 20-pick ranking fills every tier, with the most songs in B', async ({ page }) => {
+    // Most songs have been compared once by now and share two ratings; tied songs used to pile
+    // into one tier and leave A or C empty
+    await rankToResults(page);
+    await openTierList(page);
+    await skipReveal(page);
+
+    const counts = {};
+    for (const tier of RANKED_TIERS) counts[tier] = await rowTiles(page, tier).count();
+    RANKED_TIERS.forEach(tier => expect(counts[tier], `tier ${tier}`).toBeGreaterThan(0));
+    expect(counts.B).toBe(Math.max(...Object.values(counts)));
+    expect(counts.S).toBeLessThan(counts.A);
+  });
+
   test('reveal runs, then every tile is revealed and skip disappears', async ({ page }) => {
     await rankToResults(page);
     await openTierList(page);

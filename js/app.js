@@ -1233,7 +1233,7 @@ class KanyeRankerApp {
                     ...song,
                     rating: this.songRatings.get(song.id) || 1500
                 }))
-                .sort((a, b) => b.rating - a.rating);
+                .sort(KanyeUtils.songOrder(this.elo, this.songRatings));
             
             if (rankedSongs.length === 0) {
                 throw new Error('No valid songs to display');
@@ -1488,7 +1488,7 @@ class KanyeRankerApp {
                 ...song,
                 rating: this.songRatings.get(song.id)
             }))
-            .sort((a, b) => b.rating - a.rating)
+            .sort(KanyeUtils.songOrder(this.elo, this.songRatings))
             .slice(0, Math.min(limit, this.songs.length));
     }
     
@@ -1502,7 +1502,7 @@ class KanyeRankerApp {
                 comparisonCount: this.elo.getComparisonCount(song.id)
             }))
             .filter(song => song.comparisonCount > 0)
-            .sort((a, b) => b.rating - a.rating);
+            .sort(KanyeUtils.songOrder(this.elo, this.songRatings));
         
         // Calculate percentile thresholds
         const sortedRatings = rankedSongs.map(s => s.rating).sort((a, b) => b - a);
@@ -1576,25 +1576,31 @@ class KanyeRankerApp {
                     finalScore
                 };
             })
+            // Stable: albums on the same score stay in the order of their best song (rankedSongs above)
             .sort((a, b) => b.finalScore - a.finalScore)
             .slice(0, limit);
     }
 
-    // Tier list input: compared songs scored by rating; every album, scored by the album ranking
-    // when it qualifies (2+ compared songs) and unscored otherwise, in release order
+    // Tier list input, best first (TierListCore ranks equal scores in the order given): compared songs
+    // scored by rating, in the Top 10's order; every album, scored by the album ranking when it
+    // qualifies (2+ compared songs) and in that ranking's order, then the unscored ones in release order
     getTierListItems(kind) {
         if (kind === 'albums' && this.mode === 'albums' && this.albumRanker) {
-            return this.albumRanker.items();
+            return this.albumRanker.ranked();
         }
         if (kind === 'albums') {
-            const scores = new Map(this.getTopAlbums(Infinity).map(stats => [stats.album?.id, stats.finalScore]));
-            return Array.from(this.albums.keys()).map(id => ({
-                id,
-                score: scores.has(id) ? scores.get(id) : null
-            }));
+            const ranked = this.getTopAlbums(Infinity)
+                .filter(stats => stats.album)
+                .map(stats => ({ id: stats.album.id, score: stats.finalScore }));
+            const scored = new Set(ranked.map(item => item.id));
+            const unranked = Array.from(this.albums.keys())
+                .filter(id => !scored.has(id))
+                .map(id => ({ id, score: null }));
+            return [...ranked, ...unranked];
         }
         return this.songs
             .filter(song => this.elo.getComparisonCount(song.id) > 0)
+            .sort(KanyeUtils.songOrder(this.elo, this.songRatings))
             .map(song => ({ id: song.id, score: this.songRatings.get(song.id) }));
     }
     
@@ -1702,9 +1708,8 @@ class KanyeRankerApp {
             return;
         }
         this.setMode('albums');
-        const ranked = this.albumRanker.items()
-            .map(({ id, score }) => ({ album: this.albums.get(id), score }))
-            .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity));
+        const ranked = this.albumRanker.ranked()
+            .map(({ id, score }) => ({ album: this.albums.get(id), score }));
         this.ui.displayAlbumRanking(ranked, done);
         this.ui.updateModeSwitch('albums', this.getModeStatus());
         window.analytics?.trackScreenView('album_results');

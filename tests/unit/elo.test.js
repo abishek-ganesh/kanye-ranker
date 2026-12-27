@@ -553,4 +553,37 @@ describe('EloRating', () => {
       expect(elo.getAverageOpponentRating('a', ratings)).toBe(1500);
     });
   });
+
+  // ====================================================================
+  // Ranking order
+  // ====================================================================
+  describe('rankingOrder', () => {
+    test('higher rating comes first', () => {
+      const ratings = new Map([['a', 1400], ['b', 1600], ['c', 1500]]);
+      expect(['a', 'b', 'c'].sort(elo.rankingOrder(ratings))).toEqual(['b', 'c', 'a']);
+    });
+
+    test('equal ratings: whoever faced the stronger opponents comes first', () => {
+      // a beat b, c beat d, then d beat e: c's win is over a better song than a's
+      elo.recordComparison('a', 'b', 'a');
+      elo.recordComparison('c', 'd', 'c');
+      elo.recordComparison('d', 'e', 'd');
+      const ratings = new Map([['a', 1524], ['b', 1476], ['c', 1524], ['d', 1502], ['e', 1474]]);
+      expect(['a', 'b', 'c', 'd', 'e'].sort(elo.rankingOrder(ratings))).toEqual(['c', 'a', 'd', 'b', 'e']);
+    });
+
+    test('equal ratings and equal opponents compare as 0, so a stable sort keeps the input order', () => {
+      elo.recordComparison('a', 'b', 'a');
+      elo.recordComparison('c', 'd', 'c');
+      const ratings = new Map([['a', 1524], ['b', 1476], ['c', 1524], ['d', 1476]]);
+      const order = elo.rankingOrder(ratings);
+      expect(order('a', 'c')).toBe(0);
+      expect(['c', 'd', 'a', 'b'].sort(order)).toEqual(['c', 'a', 'd', 'b']);
+    });
+
+    test('an id without a rating counts as 1500', () => {
+      const ratings = new Map([['a', 1510], ['b', 1490]]);
+      expect(['b', 'missing', 'a'].sort(elo.rankingOrder(ratings))).toEqual(['a', 'missing', 'b']);
+    });
+  });
 });

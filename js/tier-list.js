@@ -13,7 +13,10 @@
         return board;
     }
 
-    // items: [{id, score}] with a numeric score -> Map id -> tier. Ties share a tier; #1 is always S.
+    // items: [{id, score}] with a numeric score -> Map id -> tier, by rank alone, so the split is the
+    // same for any scores. Equal scores keep the order they arrived in: the caller's order is the
+    // tie-break. (Ties used to share a tier, and after a short ranking, when most songs sit on two
+    // ratings, that put 14 songs in S and 20 in B with none in A or C.) #1 is always S
     function bucket(items) {
         const ranked = items
             .map((item, i) => ({ ...item, i }))
@@ -21,16 +24,8 @@
         const n = ranked.length;
         const tiers = new Map();
         ranked.forEach((item, r) => {
-            let tier;
-            if (r === 0) {
-                tier = 'S';
-            } else if (item.score === ranked[r - 1].score) {
-                tier = tiers.get(ranked[r - 1].id);
-            } else {
-                const pos = (r + 0.5) / n;
-                tier = TIERS[CUTOFFS.findIndex(c => pos <= c)];
-            }
-            tiers.set(item.id, tier);
+            const pos = (r + 0.5) / n;
+            tiers.set(item.id, r === 0 ? 'S' : TIERS[CUTOFFS.findIndex(c => pos <= c)]);
         });
         return tiers;
     }
@@ -57,7 +52,8 @@
             this.pins = { songs: new Map(), albums: new Map() };
         }
 
-        // items: [{id, score}] where score is a number (ranked) or null (unranked), in display order for unranked
+        // items: [{id, score}] where score is a number (ranked) or null (unranked). Order matters twice:
+        // equal scores rank in the order given, and unranked items show in the order given
         build(kind, items) {
             const pins = this.pins[kind];
             const board = emptyBoard();

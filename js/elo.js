@@ -154,6 +154,19 @@ class EloRating {
         return count > 0 ? totalRating / count : 1500;
     }
     
+    // Comparator over ids for a ranking, best first: rating, then on equal ratings whoever faced the
+    // stronger opponents (the average of what their opponents are rated now), as chess tournaments split
+    // a tied score. Returns 0 when both match, so a stable sort leaves those to the caller
+    rankingOrder(ratings) {
+        const ratingOf = id => ratings.get(id) ?? 1500;
+        const opponents = new Map();
+        const opponentsOf = id => {
+            if (!opponents.has(id)) opponents.set(id, this.getAverageOpponentRating(id, ratings));
+            return opponents.get(id);
+        };
+        return (idA, idB) => (ratingOf(idB) - ratingOf(idA)) || (opponentsOf(idB) - opponentsOf(idA));
+    }
+
     // Undo support: removes only the most recent comparison between two songs.
     // Earlier meetings of the same pair and skip counts are left intact.
     removeLastComparison(songIdA, songIdB) {

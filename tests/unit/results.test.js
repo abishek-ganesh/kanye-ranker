@@ -113,6 +113,46 @@ describe('getTopSongs', () => {
 });
 
 // ======================================================================
+// Order of songs on the same rating. After a short ranking most songs sit on one of two
+// ratings (won once, lost once), so this order decides the Top 10 and the tier list
+// ======================================================================
+describe('Order of songs with equal ratings', () => {
+  const getTopSongs = KanyeRankerApp.prototype.getTopSongs;
+  const ids = songs => songs.map(song => song.id);
+
+  // pairs: [winner, loser]; ratings: what the app would hold afterwards
+  function contextAfter(pairs, ratings) {
+    const ctx = createMockContext(new Map(TEST_SONGS.map(s => [s.id, ratings[s.id] ?? 1500])));
+    pairs.forEach(([winner, loser]) => ctx.elo.recordComparison(winner, loser, winner));
+    return ctx;
+  }
+
+  test('the song that beat (or lost to) the stronger opponent ranks higher', () => {
+    // carnival beat power, which then beat runaway. jail beat stars
+    const ctx = contextAfter(
+      [['jail', 'stars'], ['carnival', 'power'], ['power', 'runaway']],
+      { jail: 1524, carnival: 1524, power: 1500, stars: 1476, runaway: 1476 }
+    );
+    const order = ids(getTopSongs.call(ctx, TEST_SONGS.length));
+    // carnival's win is over a 1500 song, jail's over a 1476 one (jail has more streams and comes first in the catalog)
+    expect(order.slice(0, 2)).toEqual(['carnival', 'jail']);
+    // stars lost to a 1524 song, runaway to a 1500 one (runaway is the most-streamed song there is)
+    expect(order.slice(-2)).toEqual(['stars', 'runaway']);
+  });
+
+  test('with equal opponents too, the more-streamed song ranks higher', () => {
+    // through-the-wire (500M streams) comes before all-falls-down (600M) in the catalog
+    const ctx = contextAfter(
+      [['through-the-wire', 'jail'], ['all-falls-down', 'stars']],
+      { 'through-the-wire': 1524, 'all-falls-down': 1524, jail: 1476, stars: 1476 }
+    );
+    const order = ids(getTopSongs.call(ctx, TEST_SONGS.length));
+    expect(order.slice(0, 2)).toEqual(['all-falls-down', 'through-the-wire']);
+    expect(order.slice(-2)).toEqual(['jail', 'stars']);
+  });
+});
+
+// ======================================================================
 // Tie handling and sorting stability
 // ======================================================================
 describe('Tie handling', () => {

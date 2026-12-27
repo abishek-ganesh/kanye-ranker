@@ -144,7 +144,7 @@
             const shownIds = this.shownSongs().map(song => song.id);
             const comparedIds = songs
                 .filter(song => elo.getComparisonCount(song.id) > 0)
-                .sort((a, b) => songRatings.get(b.id) - songRatings.get(a.id))
+                .sort(KanyeUtils.songOrder(elo, songRatings))
                 .map(song => song.id);
             return TasteCore.buildRequest(tone, shownIds, comparedIds);
         }
