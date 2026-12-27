@@ -6,6 +6,7 @@ const { z } = require('zod');
 const TasteCore = require('../../js/taste-core.js');
 const QUOTES = require('../../js/kanye-quotes.js');
 const REFERENCES = require('./ye-references.js');
+const { wrongClaim } = require('./card-check.js');
 const catalog = require('../../data/songs.json');
 
 const Anthropic = AnthropicModule.default || AnthropicModule;
@@ -252,7 +253,8 @@ function fallbackCard(tone) {
 
 let sharedClient = null;
 
-// Asks Claude for the card. Returns { card, usage, stopReason }; SDK errors (rate limit, network) propagate
+// Asks Claude for the card. Returns { card, usage, stopReason, dropped }; SDK errors (rate limit, network) propagate.
+// dropped lists the lines left off the card because they misstated the list, each as { line, reason }
 async function generate(ranking, { client, random = Math.random, model = MODEL } = {}) {
     const anthropic = client || (sharedClient ||= new Anthropic({ timeout: 12_000, maxRetries: 1 }));
     const quoteChoices = pickRandom(QUOTES.map((_, index) => index), QUOTE_CHOICES, random);
@@ -271,13 +273,18 @@ async function generate(ranking, { client, random = Math.random, model = MODEL }
     } catch (error) {
         // The SDK throws a plain AnthropicError when the reply is not complete JSON (cut off or declined midway)
         if (error instanceof Anthropic.AnthropicError && !(error instanceof Anthropic.APIError)) {
-            return { card: fallbackCard(ranking.tone), usage: null, stopReason: 'unparsed' };
+            return { card: fallbackCard(ranking.tone), usage: null, stopReason: 'unparsed', dropped: [] };
         }
         throw error;
     }
-    const usable = response.stop_reason === 'end_turn';
-    const card = (usable && toCard(response.parsed_output, ranking.tone, quoteChoices)) || fallbackCard(ranking.tone);
-    return { card, usage: response.usage, stopReason: response.stop_reason };
+    const parsed = response.stop_reason === 'end_turn' ? response.parsed_output : null;
+    // The prompt asks for exact counts; this catches the card that overstates one anyway
+    const facts = listFacts(ranking);
+    const checked = (parsed ? parsed.lines : []).map(line => ({ line, reason: wrongClaim(line, facts) }));
+    const dropped = checked.filter(entry => entry.reason);
+    const kept = parsed && { ...parsed, lines: checked.filter(entry => !entry.reason).map(entry => entry.line) };
+    const card = toCard(kept, ranking.tone, quoteChoices) || fallbackCard(ranking.tone);
+    return { card, usage: response.usage, stopReason: response.stop_reason, dropped };
 }
 
 module.exports = { MODEL, SYSTEM_PROMPT, TasteRequestError, validate, listFacts, buildUserMessage, toCard, fallbackCard, generate };

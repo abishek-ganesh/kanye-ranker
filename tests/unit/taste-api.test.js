@@ -1055,6 +1055,57 @@ describe('generate', () => {
     expect(firstListed).toBe(`0. ${card.quote}`);
   });
 
+  describe('lines that misstate the list', () => {
+    // TOP has two My Beautiful Dark Twisted Fantasy songs of ten, and POWER at #3
+    const WRONG = 'Half your list is My Beautiful Dark Twisted Fantasy.';
+    const TRUE = 'You put POWER third. No one man should have all that power.';
+
+    test('a line with a share that is not true of the list is left off the card and returned as dropped', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, TRUE, 'Runaway second. Run away fast as you can.'] }));
+      const result = await generate(ranking(), { client, random: seeded(1) });
+      expect(result.card.lines).toEqual([TRUE, 'Runaway second. Run away fast as you can.']);
+      expect(result.card.fallback).toBe(false);
+      expect(result.dropped).toEqual([{ line: WRONG, reason: expect.stringMatching(/half/i) }]);
+    });
+
+    test('a wrong rank is dropped too', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [TRUE, 'Stronger at #9 is a crime.'] }));
+      const result = await generate(ranking(), { client, random: seeded(1) });
+      expect(result.card.lines).toEqual([TRUE]);
+      expect(result.dropped.map(entry => entry.line)).toEqual(['Stronger at #9 is a crime.']);
+    });
+
+    test('a dropped line does not use up one of the 3 slots', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, 'One.', 'Two.', 'Three.'] }));
+      const { card } = await generate(ranking(), { client, random: seeded(1) });
+      expect(card.lines).toEqual(['One.', 'Two.', 'Three.']);
+    });
+
+    test('when every line misstates the list the fallback card is shown', async () => {
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, 'Four Graduation songs. FOUR.'] }));
+      const result = await generate(ranking({ tone: 'hype' }), { client, random: seeded(1) });
+      expect(result.card).toEqual(fallbackCard('hype'));
+      expect(result.dropped).toHaveLength(2);
+    });
+
+    test('the same line is kept for a list it is true of', async () => {
+      const heavy = ['Runaway', 'POWER', 'Monster', 'Gorgeous', 'Dark Fantasy', 'Stronger', 'Heartless', 'Gold Digger', 'Jesus Walks', 'Bound 2'].map(idOf);
+      const client = fakeClient(reply({ ...GOOD_OUTPUT, lines: [WRONG, 'Second line.'] }));
+      const result = await generate(ranking({ top: heavy, bottom: [], missed: null }), { client, random: seeded(1) });
+      expect(result.card.lines).toEqual([WRONG, 'Second line.']);
+      expect(result.dropped).toEqual([]);
+    });
+
+    test('nothing is dropped from a card with no checkable claim, a refusal or an unparsed reply', async () => {
+      const good = await generate(ranking(), { client: fakeClient(reply(GOOD_OUTPUT)), random: seeded(1) });
+      expect(good.dropped).toEqual([]);
+      const refused = await generate(ranking(), { client: fakeClient(reply(null, { stop_reason: 'refusal' })), random: seeded(1) });
+      expect(refused.dropped).toEqual([]);
+      const unparsed = { beta: { messages: { parse: jest.fn().mockRejectedValue(new Anthropic.AnthropicError('Failed to parse structured output')) } } };
+      expect((await generate(ranking(), { client: unparsed, random: seeded(1) })).dropped).toEqual([]);
+    });
+  });
+
   test('SDK errors propagate unchanged', async () => {
     const rateLimited = apiError(429, 'rate_limit_error');
     const failing = { beta: { messages: { parse: jest.fn().mockRejectedValue(rateLimited) } } };
@@ -1411,6 +1462,26 @@ describe('POST /api/taste handler', () => {
     expect(res.body).toEqual(CARD);
     expect(res.body).not.toHaveProperty('usage');
     expect(res.body).not.toHaveProperty('stopReason');
+  });
+
+  test('a line dropped for a wrong fact is logged with its reason and never sent to the browser', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    generateSpy.mockResolvedValue({ card: CARD, usage: {}, stopReason: 'end_turn', dropped: [{ line: 'Half your list is Graduation.', reason: '"half" does not match the list' }] });
+    const res = fakeRes();
+    await handler(post(body()), res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual(CARD);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0].join(' ')).toContain('Half your list is Graduation.');
+    expect(warn.mock.calls[0].join(' ')).toContain('"half" does not match the list');
+  });
+
+  test('nothing is logged when no line was dropped', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await handler(post(body()), fakeRes());
+    generateSpy.mockResolvedValue({ card: CARD, usage: {}, stopReason: 'end_turn', dropped: [] });
+    await handler(post(body()), fakeRes());
+    expect(warn).not.toHaveBeenCalled();
   });
 
   test('a fallback card is still a 200', async () => {

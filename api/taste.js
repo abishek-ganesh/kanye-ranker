@@ -31,7 +31,9 @@ async function handler(req, res) {
     }
 
     try {
-        const { card } = await taste.generate(ranking);
+        const { card, dropped } = await taste.generate(ranking);
+        // Shows up in the Vercel logs, so a rise in wrong facts (or in lines dropped by mistake) can be seen
+        (dropped || []).forEach(({ line, reason }) => console.warn('taste card line dropped:', reason, '|', line));
         res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json(card);
     } catch (error) {
