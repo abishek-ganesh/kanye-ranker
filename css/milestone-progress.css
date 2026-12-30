@@ -283,6 +283,57 @@
     animation: buttonUnlock 0.6s ease-out;
 }
 
+/* Results are unlocked: the button turns gold and says what is behind it ("See my Top 10").
+   The comparison buttons are barred from moving (style.css), so colour carries the change. */
+#show-results.results-ready,
+.dark-mode #show-results.results-ready {
+    background: #D4AF37 !important;
+    color: #111 !important;
+}
+
+#show-results.results-ready:hover,
+#show-results.results-ready:focus,
+#show-results.results-ready:active,
+.dark-mode #show-results.results-ready:hover {
+    background: #e6c453 !important;
+    color: #111 !important;
+}
+
+/* The link to results inside the progress message; padded out to a 44px tap target */
+.progress-results-link {
+    margin: -12px 0;
+    padding: 12px 4px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+/* The notification at the unlock (ui.js sets its look inline). On a phone the top of the screen is
+   the first song's title, so there it comes up from the bottom, over the Request a Song button. */
+@media (max-width: 768px) {
+    .results-ready-toast {
+        top: auto !important;
+        bottom: calc(14px + env(safe-area-inset-bottom));
+        animation-name: resultsToastUp !important;
+    }
+}
+
+@keyframes resultsToastUp {
+    from {
+        transform: translate(-50%, 100%);
+        opacity: 0;
+    }
+    to {
+        transform: translate(-50%, 0);
+        opacity: 1;
+    }
+}
+
 /* Animations */
 @keyframes milestoneUnlock {
     0% {
