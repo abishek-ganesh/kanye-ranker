@@ -661,13 +661,18 @@ test.describe('Results nudge at the unlock', () => {
       window.analytics.trackResultsNudgeClicked = (...args) => window.__nudges.push(args);
     });
 
-    // The 20th pick, without the helper's fast-forward: the notification has just appeared
-    await page.locator('#song-a .album-art').click();
+    // Hold the page's clock still for the 20th pick, so "the instant it appears" is the same on a
+    // slow browser: the notification shows 500ms into the pick's 600ms, and the tap lands 100ms
+    // after it by the page's clock however long the tap really takes. In real time the tap came
+    // about 530ms after it on Chrome and past the 700ms on Mobile Safari in CI.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await makeComparisons(page, 1);
     const toast = page.locator('.results-ready-toast');
     await expect(toast).toBeVisible();
     await toast.click();
     await expect(page.locator('#comparison-screen')).toHaveClass(/active/);
     await expect(toast).toBeVisible();
+    expect(await page.evaluate(() => window.__nudges)).toEqual([]);
 
     await page.clock.runFor(800);
     await toast.click();
