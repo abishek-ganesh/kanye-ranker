@@ -292,3 +292,55 @@ test.describe('Restart button', () => {
     await expect(page.locator('#show-results')).toBeDisabled();
   });
 });
+
+// ============================================================
+// Watch video
+// ============================================================
+test.describe('Watch video', () => {
+  // The clip itself is YouTube's; the tests only care about the frame around it
+  test.beforeEach(async ({ context }) => {
+    await context.route(/^https?:\/\/([^/]+\.)?(youtube\.com|youtube-nocookie\.com|ytimg\.com)\//, route => route.abort());
+  });
+
+  async function openFirstClip(page) {
+    await page.goto('/');
+    await goToComparison(page);
+    await page.locator('.song-card .preview-btn.has-preview').first().click();
+    await page.locator('.preview-modal.active').waitFor({ state: 'visible', timeout: 5000 });
+  }
+
+  // A 16:9 video sized from the window's width alone is taller than a short laptop window, which
+  // pushed the header and its close button above the top of the screen (seen in a real visit)
+  for (const size of [{ width: 1366, height: 650 }, { width: 1280, height: 600 }, { width: 1068, height: 498 }]) {
+    test(`fits a ${size.width}x${size.height} window with the close button on screen`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openFirstClip(page);
+
+      const viewport = page.viewportSize();
+      const close = await page.locator('.preview-close').boundingBox();
+      const content = await page.locator('.preview-content').boundingBox();
+      expect(close.y).toBeGreaterThanOrEqual(0);
+      expect(close.y + close.height).toBeLessThanOrEqual(viewport.height);
+      expect(content.y).toBeGreaterThanOrEqual(0);
+      expect(content.y + content.height).toBeLessThanOrEqual(viewport.height);
+    });
+  }
+
+  test('has the close button on screen at the default size, and it closes the video', async ({ page }) => {
+    await openFirstClip(page);
+
+    const close = page.locator('.preview-close');
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await close.click();
+    await expect(page.locator('.preview-modal')).toBeHidden();
+    await expect(page.locator('.preview-video iframe')).toHaveCount(0);
+  });
+
+  test('closes with the Escape key', async ({ page }) => {
+    await openFirstClip(page);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.preview-modal')).toBeHidden();
+    await expect(page.locator('.preview-video iframe')).toHaveCount(0);
+  });
+});
