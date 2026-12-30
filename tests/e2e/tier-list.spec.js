@@ -319,3 +319,44 @@ test.describe('Tier list export and layout', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+// Three visitors rearranged a whole tier list by hand and left without sharing: Share sat a
+// full scroll below the board on a phone and just under the fold on a laptop (Clarity, Dec 2026)
+test.describe('Tier list share stays on screen', () => {
+  for (const size of [{ width: 390, height: 664 }, { width: 1366, height: 650 }]) {
+    test(`at ${size.width}x${size.height}, before and after scrolling`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await rankToResults(page);
+      await openTierList(page);
+      await skipReveal(page);
+
+      const share = page.locator('#tier-share-image');
+      await expect(share).toHaveText(/Share my tier list/);
+      await expect(share).toBeInViewport({ ratio: 1 });
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(share).toBeInViewport({ ratio: 1 });
+
+      // The move bar opens over it, not under it
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await rowTiles(page, 'S').first().click();
+      const moveBar = page.locator('#tier-move-bar');
+      await expect(moveBar).toBeVisible();
+      // (polled: the bar slides in from below the screen)
+      await expect.poll(() => page.evaluate(() => {
+        const r = document.querySelector('#tier-move-bar .tier-move-btn').getBoundingClientRect();
+        const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!el?.closest('#tier-move-bar');
+      })).toBe(true);
+      const covered = await page.evaluate(() => {
+        const bar = document.getElementById('tier-move-bar').getBoundingClientRect();
+        const pill = document.getElementById('tier-share-image').getBoundingClientRect();
+        const x = pill.left + pill.width / 2;
+        const y = pill.top + pill.height / 2;
+        const inBar = x >= bar.left && x <= bar.right && y >= bar.top && y <= bar.bottom;
+        return !inBar || !!document.elementFromPoint(x, y)?.closest('#tier-move-bar');
+      });
+      expect(covered).toBe(true);
+    });
+  }
+});

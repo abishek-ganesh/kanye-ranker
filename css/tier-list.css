@@ -393,6 +393,20 @@
     backdrop-filter: blur(6px);
 }
 
+/* Share floats at the bottom of the screen until the visitor scrolls to where it sits under the
+   board (.share-sticky, ui-clarity.css). Visitors rearranged whole tier lists and left without
+   finding it below the fold. The board is dark in both themes, so the pill is always the light one. */
+.tier-share-sticky {
+    margin-top: 0.75rem;
+}
+
+.tier-share-pill,
+.dark-mode .tier-share-pill {
+    background: #f3f3f3;
+    color: #111;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
 .tier-actions {
     display: flex;
     flex-wrap: wrap;

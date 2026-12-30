@@ -76,6 +76,16 @@ class Analytics {
         });
     }
 
+    // A visitor opened results from a nudge instead of the button: 'unlock_toast' or 'progress_link'
+    trackResultsNudgeClicked(source, comparisonNumber, mode = 'songs') {
+        this.track('results_nudge_clicked', {
+            event_category: 'engagement',
+            event_label: source,
+            comparison_number: comparisonNumber,
+            ranking_mode: mode
+        });
+    }
+
     trackComparisonSkipped(comparisonNumber, mode = 'songs') {
         this.track('comparison_skipped', {
             event_category: 'engagement',

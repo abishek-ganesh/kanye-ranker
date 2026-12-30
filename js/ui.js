@@ -12,6 +12,7 @@ class UI {
         
         // Track achieved milestones
         this.achievedMilestones = new Set();
+        this.readyAnnounced = new Set();  // modes whose results-ready notification has been shown
 
         // Progress bar copy and thresholds for the current mode (see setProgressMode)
         this.progress = UI.PROGRESS_MODES.songs;
@@ -223,7 +224,7 @@ class UI {
     }
 
     updateMilestoneProgress(current) {
-        const { unlockAt, milestones, prize } = this.progress;
+        const { unlockAt, milestones, prize, readyName } = this.progress;
         const maxMilestone = milestones[milestones.length - 1];
         const [, , solidAt] = milestones;
         
@@ -299,14 +300,20 @@ class UI {
             } else if (current < unlockAt) {
                 progressMessage.textContent = `Keep going! ${unlockAt - current} more to unlock ${prize}`;
                 progressMessage.classList.remove('unlocked');
-            } else if (current < solidAt) {
-                progressMessage.textContent = `You can stop anytime • Keep ranking or view ${prize}`;
-                progressMessage.classList.add('unlocked');
-            } else if (current < maxMilestone) {
-                progressMessage.textContent = `Power ranker! Keep going or view ${prize}`;
-                progressMessage.classList.add('unlocked');
             } else {
-                progressMessage.textContent = `${current} comparisons • Continue as long as you want to perfect your rankings`;
+                // Unlocked: the message carries a link to the results, because on a laptop the
+                // button itself sits below the fold
+                let lead;
+                if (current < solidAt) lead = `${readyName} is ready`;
+                else if (current < maxMilestone) lead = `Power ranker! ${readyName} keeps getting sharper`;
+                else lead = `${current} comparisons in`;
+                progressMessage.textContent = `${lead} • `;
+                const link = document.createElement('button');
+                link.type = 'button';
+                link.className = 'progress-results-link';
+                link.textContent = 'See it, then keep ranking →';
+                link.addEventListener('click', () => this.openResultsFromNudge('progress_link'));
+                progressMessage.appendChild(link);
                 progressMessage.classList.add('unlocked');
             }
         }
@@ -326,11 +333,22 @@ class UI {
         }
     }
     
-    showMilestoneNotification(message) {
+    // onClick makes the notification a button. It ignores taps for its first 700ms, so a tap already
+    // on its way to a song card cannot land on it and pull the visitor out of the ranking.
+    showMilestoneNotification(message, { onClick = null, duration = 4000, className = '' } = {}) {
         // Create notification element
-        const notification = document.createElement('div');
-        notification.className = 'milestone-notification';
+        const notification = document.createElement(onClick ? 'button' : 'div');
+        notification.className = `milestone-notification ${className}`.trim();
         notification.textContent = message;
+        if (onClick) {
+            notification.type = 'button';
+            const armedAt = Date.now() + 700;
+            notification.addEventListener('click', () => {
+                if (Date.now() < armedAt) return;
+                notification.remove();
+                onClick();
+            });
+        }
         
         // Style the notification
         notification.style.cssText = `
@@ -347,6 +365,11 @@ class UI {
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
             z-index: 1000;
             animation: slideInDown 0.5s ease-out;
+            border: none;
+            font-family: inherit;
+            width: max-content;
+            max-width: calc(100vw - 24px);
+            ${onClick ? 'cursor: pointer;' : ''}
         `;
         
         // Add animation keyframes if not already present
@@ -381,13 +404,26 @@ class UI {
         // Add to document
         document.body.appendChild(notification);
         
-        // Remove after 4 seconds
+        // Remove after 4 seconds (longer for the one that can be tapped)
         setTimeout(() => {
-            notification.style.animation = 'slideOutUp 0.5s ease-in';
+            notification.style.transition = 'opacity 0.4s ease-in';
+            notification.style.opacity = '0';
             setTimeout(() => {
                 notification.remove();
             }, 500);
-        }, 4000);
+        }, duration);
+    }
+
+    // The two nudges toward results (the notification at the unlock and the link in the progress
+    // message) do what the button does; the event says which one worked
+    openResultsFromNudge(source) {
+        const button = this.elements.showResultsButton;
+        if (!button || button.disabled) return;
+        if (window.analytics?.trackResultsNudgeClicked) {
+            const current = parseInt(document.getElementById('current-comparison')?.textContent, 10) || 0;
+            window.analytics.trackResultsNudgeClicked(source, current, this.progress.key);
+        }
+        button.click();
     }
     
     updateShowResultsButton(currentComparisons) {
@@ -405,6 +441,9 @@ class UI {
             showResultsBtn.classList.remove('unlock-animation');
             if (lockIcon) lockIcon.style.display = 'inline-block';
             showResultsBtn.title = `Complete ${minComparisons - currentComparisons} more comparisons to unlock`;
+            showResultsBtn.classList.remove('results-ready');
+            if (btnText) btnText.textContent = this.progress.doneLabel;
+            this.readyAnnounced.delete(this.progress.key);
         } else {
             // Unlock the button
             if (showResultsBtn.disabled) {
@@ -413,6 +452,21 @@ class UI {
                 setTimeout(() => {
                     showResultsBtn.classList.remove('unlock-animation');
                 }, 600);
+            }
+
+            // Say once per ranking that the results exist and that looking is not the end. Only at
+            // the unlock itself: coming back from results or from the other mode says nothing.
+            showResultsBtn.classList.add('results-ready');
+            if (btnText) btnText.textContent = this.progress.readyLabel;
+            if (!this.readyAnnounced.has(this.progress.key)) {
+                this.readyAnnounced.add(this.progress.key);
+                if (currentComparisons === minComparisons) {
+                    this.showMilestoneNotification(`🏆 ${this.progress.readyName} is ready · Tap to see it`, {
+                        onClick: () => this.openResultsFromNudge('unlock_toast'),
+                        duration: 7000,
+                        className: 'results-ready-toast'
+                    });
+                }
             }
             
             showResultsBtn.disabled = false;
@@ -935,8 +989,10 @@ class UI {
 }
 
 UI.PROGRESS_MODES = {
-    songs: { unlockAt: KanyeUtils.RESULTS_UNLOCK_AT, milestones: [0, KanyeUtils.RESULTS_UNLOCK_AT, 50, 100], prize: 'your results', doneLabel: "I'm Done - Show Results" },
-    albums: { unlockAt: KanyeUtils.ALBUM_TIER_UNLOCK_AT, milestones: [0, KanyeUtils.ALBUM_TIER_UNLOCK_AT, 30, 50], prize: 'your album ranking', doneLabel: "I'm Done - Show Results" }
+    // doneLabel is the locked button. Once results unlock it reads readyLabel instead: "I'm Done" made
+    // results sound like quitting, and 4 of 10 visitors who passed the unlock never opened them (Dec 2026)
+    songs: { key: 'songs', unlockAt: KanyeUtils.RESULTS_UNLOCK_AT, milestones: [0, KanyeUtils.RESULTS_UNLOCK_AT, 50, 100], prize: 'your results', doneLabel: "I'm Done - Show Results", readyLabel: 'See my Top 10', readyName: 'Your Top 10' },
+    albums: { key: 'albums', unlockAt: KanyeUtils.ALBUM_TIER_UNLOCK_AT, milestones: [0, KanyeUtils.ALBUM_TIER_UNLOCK_AT, 30, 50], prize: 'your album ranking', doneLabel: "I'm Done - Show Results", readyLabel: 'See my album ranking', readyName: 'Your album ranking' }
 };
 
 // Card titles that would otherwise wrap to a second line

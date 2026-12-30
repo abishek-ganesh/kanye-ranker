@@ -589,3 +589,94 @@ test.describe('Back button', () => {
     await expect(page.locator('#back-button')).not.toBeVisible();
   });
 });
+
+// Visitors kept ranking long past the unlock and left without ever opening their results
+// (Clarity, Dec 2026). At the unlock the button, the progress message and one notification
+// point to the results; none of them stops the ranking.
+test.describe('Results nudge at the unlock', () => {
+  async function rankTo(page, count) {
+    await page.goto('/');
+    await waitForAppReady(page);
+    await page.locator('#start-ranking').click();
+    await page.locator('#comparison-screen').waitFor({ state: 'visible', timeout: 5000 });
+    await makeComparisons(page, count);
+  }
+
+  test('nothing points to results before the unlock', async ({ page }) => {
+    await rankTo(page, 19);
+
+    await expect(page.locator('#show-results .btn-text')).toHaveText("I'm Done - Show Results");
+    await expect(page.locator('#show-results')).not.toHaveClass(/results-ready/);
+    await expect(page.locator('.progress-results-link')).toHaveCount(0);
+    await expect(page.locator('.results-ready-toast')).toHaveCount(0);
+  });
+
+  test('at 20 picks the button, the progress message and a notification point to the Top 10', async ({ page }) => {
+    await rankTo(page, 20);
+
+    const button = page.locator('#show-results');
+    await expect(button).toBeEnabled();
+    await expect(button).toHaveClass(/results-ready/);
+    await expect(button.locator('.btn-text')).toHaveText('See my Top 10');
+    await expect(page.locator('#progress-message')).toContainText('Your Top 10 is ready');
+    await expect(page.locator('.progress-results-link')).toBeVisible();
+
+    const toast = page.locator('.results-ready-toast');
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText('Your Top 10 is ready');
+    await expect(toast).toBeInViewport({ ratio: 1 });
+
+    // It is a notification, not a stop: the next pick goes through underneath it
+    await makeComparisons(page, 1);
+    await expect(page.locator('#current-comparison')).toHaveText('21');
+    await expect(page.locator('#comparison-screen')).toHaveClass(/active/);
+
+    // And it leaves on its own
+    await page.clock.runFor(8000);
+    await expect(toast).toHaveCount(0);
+  });
+
+  test('the progress link opens results, and coming back to ranking says nothing new', async ({ page }) => {
+    await rankTo(page, 20);
+    await page.evaluate(() => {
+      window.__nudges = [];
+      window.analytics.trackResultsNudgeClicked = (...args) => window.__nudges.push(args);
+    });
+
+    await page.locator('.progress-results-link').click();
+    await expect(page.locator('#results-screen')).toHaveClass(/active/, { timeout: 5000 });
+    expect(await page.evaluate(() => window.__nudges)).toEqual([['progress_link', 20, 'songs']]);
+
+    await page.clock.runFor(8000);
+    await page.locator('#continue-ranking').click();
+    await expect(page.locator('#comparison-screen')).toHaveClass(/active/, { timeout: 5000 });
+    await expect(page.locator('#show-results .btn-text')).toHaveText('See my Top 10');
+    await expect(page.locator('.results-ready-toast')).toHaveCount(0);
+  });
+
+  test('the notification opens results, but not in the instant it appears', async ({ page }) => {
+    await rankTo(page, 19);
+    await page.evaluate(() => {
+      window.__nudges = [];
+      window.analytics.trackResultsNudgeClicked = (...args) => window.__nudges.push(args);
+    });
+
+    // Hold the page's clock still for the 20th pick, so "the instant it appears" is the same on a
+    // slow browser: the notification shows 500ms into the pick's 600ms, and the tap lands 100ms
+    // after it by the page's clock however long the tap really takes. In real time the tap came
+    // about 530ms after it on Chrome and past the 700ms on Mobile Safari in CI.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await makeComparisons(page, 1);
+    const toast = page.locator('.results-ready-toast');
+    await expect(toast).toBeVisible();
+    await toast.click();
+    await expect(page.locator('#comparison-screen')).toHaveClass(/active/);
+    await expect(toast).toBeVisible();
+    expect(await page.evaluate(() => window.__nudges)).toEqual([]);
+
+    await page.clock.runFor(800);
+    await toast.click();
+    await expect(page.locator('#results-screen')).toHaveClass(/active/, { timeout: 5000 });
+    expect(await page.evaluate(() => window.__nudges)).toEqual([['unlock_toast', 20, 'songs']]);
+  });
+});

@@ -506,3 +506,19 @@ test.describe('Album mode layout', () => {
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 });
+
+test.describe('Album results nudge', () => {
+  test('at 15 picks the button and a notification point to the album ranking', async ({ page }) => {
+    await startAlbumMode(page);
+    await makeComparisons(page, 14);
+    await expect(page.locator('#show-results .btn-text')).toHaveText("I'm Done - Show Results");
+
+    await makeComparisons(page, 1);
+    await expect(page.locator('#show-results .btn-text')).toHaveText('See my album ranking');
+    await expect(page.locator('#show-results')).toHaveClass(/results-ready/);
+    await expect(page.locator('.results-ready-toast')).toContainText('Your album ranking is ready');
+
+    await page.locator('.progress-results-link').click();
+    await expect(page.locator('#album-results-screen')).toHaveClass(/active/, { timeout: 5000 });
+  });
+});
