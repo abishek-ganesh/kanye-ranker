@@ -106,9 +106,13 @@ class YouTubePreviewFallback {
                 display: flex;
             }
             
+            /* The video is 16:9, so a width taken from the window alone made it taller than a
+               short laptop window and pushed the header, with its close button, off the top.
+               90px is the header plus a margin; dvh where supported, for phone toolbars. */
             .preview-content {
                 position: relative;
-                width: 90%;
+                width: min(90%, calc((100vh - 90px) * 16 / 9));
+                width: min(90%, calc((100dvh - 90px) * 16 / 9));
                 max-width: 1200px;
                 background: #000;
                 border-radius: 12px;
@@ -209,6 +213,13 @@ class YouTubePreviewFallback {
         // Close button
         this.modal.querySelector('.preview-close').addEventListener('click', () => {
             this.closeModal();
+        });
+
+        // Escape closes it too (not while the YouTube player itself has focus: its keys stay inside the iframe)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.modal.classList.contains('active')) {
+                this.closeModal();
+            }
         });
         
         document.body.appendChild(this.modal);

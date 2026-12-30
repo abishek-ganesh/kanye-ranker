@@ -153,7 +153,7 @@ kanye-ranker/
 
 ### Core Features
 1. **Pairwise song comparison**: tap/click a card, or keyboard (Left/1, Right/2, Space/S to skip)
-2. **"Watch" clips**: YouTube embed in a modal for songs listed in `data/video-links.json`. An entry is either a video ID string or `{ "id": ..., "label": ... }`; the optional label is shown as a caption on the card (e.g. "MBDTF short film")
+2. **"Watch" clips**: YouTube embed in a modal for songs listed in `data/video-links.json`. An entry is either a video ID string or `{ "id": ..., "label": ... }`; the optional label is shown as a caption on the card (e.g. "MBDTF short film"). The modal is capped by the window's height as well as its width so the close button is always on screen; the close button, the dark backdrop and Esc all close it
 3. **Mid-session song requests**: search and queue up to 5 songs; each appears 4 times, spaced out, against similarly rated opponents. Queue logic in `js/song-request.js`, UI in `js/song-request-ui.js` (drawer on desktop, full-screen sheet at 540px and below)
 4. **Progress tracking and early exit**: milestone progress bar; "I'm Done" unlocks at 20 comparisons; "Continue Ranking" returns to comparisons from results
 5. **Results**: Top 10 songs and top 5 albums (album formula in `docs/ALGORITHMS.md`), each song with Watch and Spotify links, plus "Copy tracklist"
@@ -202,6 +202,7 @@ Each Top 10 row has a "Spotify" link (`open.spotify.com/track/<id>` from `spotif
 
 ## Recent Updates
 
+- Watch video fits short windows (2026-12-30): the 16:9 clip was sized from the window's width alone, so on a short laptop window (1366x650 and smaller) the header and its close button sat above the top of the screen and Esc did nothing. A Clarity recording showed a visitor reopening the site in a new tab to get out. The clip is now capped by the window's height and Esc closes it
 - Even tier lists after short rankings (2026-12-27): tiers are split by rank alone instead of letting tied songs share a tier, and tied ratings are ordered by strength of opponents, then streams, in every song list. A 22-pick ranking went from 15 / 0 / 20 / 0 / 2 songs in S to D to 4 / 7 / 11 / 9 / 6
 - Taste card facts (2026-12-27): the prompt gives exact counts and a server-side check drops a line whose share, count or rank does not match the list, after a roast called 2 songs of 10 "half your list". 48 real cards from the old prompt had 7 with a wrong fact, mostly the wrong song called last; 48 from the new prompt had none
 - Batched deploys (2026-12-25): production builds from `live`, released twice a day instead of on every merge; previews off, with a build check on each PR instead. The release job confirms each release against `/version` (2026-12-26)
