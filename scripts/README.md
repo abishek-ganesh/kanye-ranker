@@ -50,3 +50,11 @@ The old `filter-songs.js`, `parse-top-songs.js` and `download-album-covers.sh` w
 ## release-live.sh
 
 The release job, run by `.github/workflows/release.yml`: moves `live` up to `main` and waits until the site's `/version` page answers with that commit. The rules are in `CLAUDE.md`, "Shipping". Don't run it by hand; use `npm run release` or "Run workflow".
+
+## make-icons.py
+
+Rebuilds `assets/goat_circle.png`, `assets/goat_touch.png` and `favicon.ico` from `assets/goat.jpeg`. Needs Pillow (`pip install pillow`).
+
+```bash
+python3 scripts/make-icons.py
+```

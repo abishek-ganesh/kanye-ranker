@@ -121,7 +121,7 @@ kanye-ranker/
 │   └── video-links.json        # Song title -> YouTube ID (or {id, label})
 ├── assets/
 │   ├── album-covers/
-│   ├── goat.jpeg, goat_circle.png (favicon), kanyealbums.jpg (social preview)
+│   ├── goat.jpeg, goat_circle.png (favicon, 192px), goat_touch.png (iOS icon, 180px), kanyealbums.jpg (social preview)
 │   ├── stage/                  # earth.jpg, moon.jpg: NASA public-domain textures for the globe stage
 ├── scripts/                    # One-off data maintenance scripts (see scripts/README.md); dev-server.js serves the site plus /api/taste locally; release-live.sh is the release job
 ├── tests/
@@ -174,6 +174,7 @@ Each Top 10 row has a "Spotify" link (`open.spotify.com/track/<id>` from `spotif
 - **Run locally**: `python3 serve.py` (port 8000). Opening `index.html` directly will fail to fetch the JSON data. `serve.py` has no `/api`, so the taste card shows its error state there; `node scripts/dev-server.js` (port 8010) serves the site plus the real endpoint, reading `ANTHROPIC_API_KEY` from `.env.local` (gitignored)
 - **SEO copy is static**: the landing "About" section (albums, FAQ), the JSON-LD (WebApplication + FAQPage), the meta description and `llms.txt` repeat song/album counts and the album list from `songs.json`. `tests/unit/seo.test.js` fails when they drift, so update them when the catalog changes. The title and description are repeated in the `og:` and `twitter:` tags (the test keeps them identical and within 60 / 160 characters), and each FAQ item lives twice: visible in `.about-faq` and in the FAQPage JSON-LD
 - **Search wording comes from real queries**: exports from Search Console and Bing Webmaster live in `analytics-reports/search/` (gitignored). As of 2026-11-25 the page shows up for song/album "ranker", "tier list" and "niche Kanye songs" searches, which is why the title, About intro and FAQ use those words. `meta keywords` was removed (search engines ignore it); Ye/Yeezy are tied to Kanye West through `sameAs` links in the JSON-LD
+- **Site icons** are the goat's head cropped from `assets/goat.jpeg` by `scripts/make-icons.py` (`goat_circle.png`, `goat_touch.png`, `favicon.ico`). Keep `sizes` on the two `<link>` tags and keep the icon URLs stable: Google showed the old one (no `sizes`, empty `favicon.ico`) at 18px inside a 28px white circle, and re-reads icons only every few days to weeks
 - **Mobile-First**: Touch-friendly interface with large tap targets (44px minimum, enforced in E2E tests)
 - **Performance**: next comparison's album art is preloaded; YouTube iframes are only created when "Watch" is clicked; globe stage textures load after `window.load`
 - **Storage**: no ranking progress is persisted; every session starts fresh. localStorage holds the theme, back-button history, song request queue, share-incentive state, and the internal-user analytics flag
@@ -202,6 +203,7 @@ Each Top 10 row has a "Spotify" link (`open.spotify.com/track/<id>` from `spotif
 
 ## Recent Updates
 
+- Clearer goat icon (2026-12-31): Google drew the favicon small inside a white circle. The icon is now the goat's head instead of the whole animal, declares its size, has a square version for iOS, and `favicon.ico` is a real file (it was empty)
 - Results nudge and tier list share (2026-12-30): Clarity recordings of the 12 visits with picks (Dec 15 to 28) showed 4 of 10 visitors who passed the unlock never opening results, and 3 who rearranged a tier list by hand leaving without a share, because Share sat below the fold. At the unlock the button turns gold and reads "See my Top 10", the progress message links to results, and one notification says they are ready; Share on the tier list floats at the bottom of the screen like the Top 10 bar. `results_nudge_clicked` says which nudge was used
 - Watch video fits short windows (2026-12-30): the 16:9 clip was sized from the window's width alone, so on a short laptop window (1366x650 and smaller) the header and its close button sat above the top of the screen and Esc did nothing. A Clarity recording showed a visitor reopening the site in a new tab to get out. The clip is now capped by the window's height and Esc closes it
 - Even tier lists after short rankings (2026-12-27): tiers are split by rank alone instead of letting tied songs share a tier, and tied ratings are ordered by strength of opponents, then streams, in every song list. A 22-pick ranking went from 15 / 0 / 20 / 0 / 2 songs in S to D to 4 / 7 / 11 / 9 / 6
