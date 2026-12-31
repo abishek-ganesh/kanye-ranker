@@ -103,3 +103,28 @@ describe('llms.txt', () => {
     albums.forEach(a => expect(llms).toContain(`- ${a.name} (${a.year})`));
   });
 });
+
+// Google drew the old icon at 18px inside a 28px white circle. Sites whose icon
+// fills that circle declare the size of a large, square icon.
+describe('site icons', () => {
+  const pngSize = file => {
+    const png = fs.readFileSync(path.join(root, file));
+    expect(png.toString('latin1', 1, 4)).toBe('PNG');
+    return [png.readUInt32BE(16), png.readUInt32BE(20)];
+  };
+
+  test.each(['icon', 'apple-touch-icon'])('%s is a large square PNG with its real size declared', rel => {
+    const links = [...doc.querySelectorAll(`link[rel="${rel}"]`)];
+    expect(links).toHaveLength(1);
+    const [width, height] = pngSize(links[0].getAttribute('href'));
+    expect(width).toBe(height);
+    expect(width).toBeGreaterThan(48);
+    expect(links[0].getAttribute('sizes')).toBe(`${width}x${height}`);
+  });
+
+  test('favicon.ico is a real icon, not an empty file', () => {
+    const ico = fs.readFileSync(path.join(root, 'favicon.ico'));
+    expect(ico.length).toBeGreaterThan(6);
+    expect([ico.readUInt16LE(0), ico.readUInt16LE(2)]).toEqual([0, 1]);
+  });
+});
