@@ -17,6 +17,11 @@
     margin-bottom: 1rem;
 }
 
+/* Holds the stage and the album button, which sits on it or, on phones, under it */
+.globe-stage-wrap {
+    position: relative;
+}
+
 .globe-stage {
     --stage-bg: #04060a;
     --stage-fg: #f3f3f3;
@@ -191,6 +196,27 @@
 .globe-meta b {
     color: var(--stage-fg);
     font-weight: 800;
+}
+
+/* Album button is under the stage at this width (album-mode.css): the callout takes the strip below
+   the globe, and the scene label steps aside while it shows */
+@media (max-width: 900px) {
+    .globe-callout {
+        bottom: 14px;
+        width: min(480px, calc(100% - 32px));
+    }
+
+    .globe-callout small {
+        letter-spacing: 0.1em;
+    }
+
+    .globe-meta {
+        transition: opacity 0.35s ease;
+    }
+
+    .globe-callout.show ~ .globe-meta {
+        opacity: 0;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

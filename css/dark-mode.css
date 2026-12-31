@@ -140,24 +140,6 @@ body.dark-mode {
     color: #b0b0b0 !important;
 }
 
-/* Stats line */
-.dark-mode .stats-line {
-    color: #b0b0b0 !important;
-}
-
-.dark-mode .stat-number {
-    color: var(--secondary-color) !important;
-}
-
-/* Step content */
-.dark-mode .step-content p {
-    color: #b0b0b0 !important;
-}
-
-.dark-mode .step-number {
-    color: #666 !important;
-}
-
 /* Hero button */
 .dark-mode .btn-hero {
     background: var(--secondary-color) !important;
@@ -183,31 +165,19 @@ body.dark-mode {
     border-bottom-color: var(--secondary-color) !important;
 }
 
-/* Intro section */
-.dark-mode .intro-section h2 {
-    color: #ffffff !important;
-}
-
-/* Step headers */
-.dark-mode .step-content h3 {
-    color: #ffffff !important;
-}
-
 /* About section */
 .dark-mode .about-section h2,
-.dark-mode .about-section h3,
 .dark-mode .faq-item h4 {
     color: #ffffff !important;
 }
 
 .dark-mode .about-lead,
-.dark-mode .about-albums li,
 .dark-mode .faq-item p {
     color: #b0b0b0 !important;
 }
 
-.dark-mode .about-albums li {
-    border-bottom-color: #444 !important;
+.dark-mode .about-panel + .about-panel {
+    border-top-color: #444;
 }
 
 /* Modal and Overlays */

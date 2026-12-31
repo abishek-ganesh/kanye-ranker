@@ -43,14 +43,31 @@ test.describe('Landing page loads', () => {
     await expect(landing).toHaveClass(/active/);
   });
 
-  test('about section renders below the steps without sideways scroll', async ({ page }) => {
+  test('about and FAQ start closed and open one at a time', async ({ page }) => {
     await page.goto('/');
     await waitForAppReady(page);
     const about = page.locator('.about-section');
     await about.scrollIntoViewIfNeeded();
     await expect(about).toBeVisible();
-    await expect(page.locator('.about-albums li')).toHaveCount(17);
-    await expect(page.locator('.faq-item').first()).toBeVisible();
+
+    // The text is in the page for search engines, just not shown yet
+    const lead = page.locator('.about-lead');
+    const faq = page.locator('.about-faq');
+    await expect(lead).toBeHidden();
+    await expect(faq).toBeHidden();
+
+    const rows = about.locator('summary');
+    await expect(rows).toHaveText(['ABOUT KANYE RANKER', 'FAQ']);
+    for (const row of await rows.all()) {
+      expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+
+    await rows.nth(1).click();
+    await expect(faq).toBeVisible();
+    await expect(lead).toBeHidden();
+
+    await rows.nth(0).click();
+    await expect(lead).toBeVisible();
 
     // Footer must not overlap the new section
     const aboutBox = await about.boundingBox();

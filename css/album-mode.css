@@ -1,6 +1,6 @@
 /* Album mode: landing entry button, and the comparison screen while albums go head to head */
 
-/* Bottom right of the globe stage, beside the scene label; dark like the stage in both themes */
+/* Bottom right of the globe stage, across from the scene label; dark like the stage in both themes */
 .album-mode-cta {
     position: absolute;
     z-index: 7;
@@ -47,19 +47,27 @@
     opacity: 0.75;
 }
 
-/* Phones: just the scene name on the left, so the button has room on the right */
-@media (max-width: 480px) {
-    .globe-meta-prefix {
-        display: none;
-    }
-
+/* Phones and tablets: under the stage, where it cannot cover the callout a globe tap shows */
+@media (max-width: 900px) {
     .album-mode-cta {
-        padding: 6px 14px;
+        position: static;
+        display: flex;
+        max-width: none;
+        margin: 1.25rem auto 0;
+        border-color: var(--primary-color);
+        background: transparent;
+        color: var(--primary-color);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
     }
 
-    .album-mode-cta-label {
-        font-size: 0.78rem;
-        letter-spacing: 0.06em;
+    .album-mode-cta:hover {
+        border-color: var(--primary-color);
+        background: rgba(128, 128, 128, 0.15);
+    }
+
+    .album-mode-cta:focus-visible {
+        outline-color: var(--secondary-color);
     }
 }
 
