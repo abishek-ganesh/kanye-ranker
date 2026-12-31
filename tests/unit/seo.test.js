@@ -24,19 +24,6 @@ function structuredData() {
 }
 
 describe('landing page copy matches songs.json', () => {
-  test('stats line shows the real song and album counts', () => {
-    const numbers = [...doc.querySelectorAll('.stats-line .stat-number')].map(text);
-    expect(numbers.slice(0, 2)).toEqual([String(songCount), String(albums.length)]);
-  });
-
-  test('album list has every album with its year, in order', () => {
-    const items = [...doc.querySelectorAll('.about-albums li')].map(li => ({
-      name: text(li).replace(/\s*\d{4}$/, ''),
-      year: Number(text(li.querySelector('.about-year')))
-    }));
-    expect(items).toEqual(albums.map(a => ({ name: a.name, year: a.year })));
-  });
-
   test('meta description and FAQ use the real song count', () => {
     expect(doc.querySelector('meta[name="description"]').content).toContain(`${songCount} songs`);
     expect(text(doc.querySelector('.about-faq'))).toContain(`${songCount} of Kanye West`);
@@ -53,6 +40,7 @@ describe('structured data', () => {
 
   test('FAQPage questions and answers match the visible FAQ exactly', () => {
     const { faq } = structuredData();
+    // In the page source, even though the FAQ panel starts closed
     const visible = [...doc.querySelectorAll('.faq-item')].map(item => ({
       q: text(item.querySelector('h4')),
       a: text(item.querySelector('p'))

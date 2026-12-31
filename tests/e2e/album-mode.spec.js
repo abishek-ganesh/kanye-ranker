@@ -464,28 +464,34 @@ test.describe('Album and song sessions', () => {
 // Layout
 // ============================================================
 test.describe('Album mode layout', () => {
-  // The button sits bottom right of the globe stage, beside the scene label (which drops its "On the dome" prefix on phones)
-  test('at 390px the album button sits in the stage beside the scene label without covering the globe', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    await waitForAppReady(page);
+  // Below the whole stage on phones, bottom right of it from 901px; in both it stays clear of the line a globe tap shows
+  for (const { width, below } of [{ width: 390, below: true }, { width: 900, below: true }, { width: 901, below: false }]) {
+    test(`at ${width}px the album button sits ${below ? 'below' : 'inside'} the stage and covers nothing`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      await waitForAppReady(page);
 
-    const problems = await page.evaluate(() => {
-      const box = el => el.getBoundingClientRect();
-      const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      // Longest scene name the dome can show
-      document.getElementById('globe-scene').textContent = 'College Dropout';
-      const btn = box(document.getElementById('start-album-mode'));
-      const stage = box(document.getElementById('globe-stage'));
-      const found = [];
-      if (btn.height < 44) found.push(`button is ${btn.height}px tall`);
-      if (btn.left < stage.left || btn.right > stage.right || btn.top < stage.top || btn.bottom > stage.bottom) found.push('button leaves the stage');
-      if (overlaps(btn, box(document.querySelector('.globe-meta > span')))) found.push('button covers the scene label');
-      if (overlaps(btn, box(document.getElementById('globe-dome')))) found.push('button covers the globe');
-      return found;
+      const problems = await page.evaluate(below => {
+        const box = el => el.getBoundingClientRect();
+        const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        // Longest scene name the dome can show, and a two-line callout
+        document.getElementById('globe-scene').textContent = 'College Dropout';
+        const callout = document.getElementById('globe-callout');
+        callout.textContent = 'Make the earth move slower, then make it move slower one more time for the fans';
+        const btn = box(document.getElementById('start-album-mode'));
+        const stage = box(document.getElementById('globe-stage'));
+        const found = [];
+        if (btn.height < 44) found.push(`button is ${btn.height}px tall`);
+        if (below && btn.top < stage.bottom) found.push('button is not below the stage');
+        if (!below && (btn.left < stage.left || btn.right > stage.right || btn.top < stage.top || btn.bottom > stage.bottom)) found.push('button leaves the stage');
+        if (overlaps(btn, box(document.querySelector('.globe-meta > span')))) found.push('button covers the scene label');
+        if (overlaps(btn, box(document.getElementById('globe-dome')))) found.push('button covers the globe');
+        if (overlaps(btn, box(callout))) found.push('button covers the globe callout');
+        return found;
+      }, below);
+      expect(problems).toEqual([]);
     });
-    expect(problems).toEqual([]);
-  });
+  }
 
   test('at 390px nothing scrolls sideways on landing, album comparison, album results or album tier list', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

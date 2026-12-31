@@ -199,8 +199,8 @@
 
             const btnH = startBtn.offsetHeight || 64;
             const canvasTop = Math.round(btnH + (narrow ? 64 : 84));
-            // Bottom strip holds the scene label and the album mode button
-            const stageH = canvasTop + ch + 64;
+            // Bottom strip holds the scene label, plus the album mode button (desktop) or the callout (900px and under)
+            const stageH = canvasTop + ch + 70;
             stage.style.height = stageH + 'px';
 
             const scale = Math.min(window.devicePixelRatio || 1, qualityCap, 900 / cw);

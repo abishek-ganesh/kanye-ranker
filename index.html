@@ -192,6 +192,7 @@
         </div>
 
         <!-- Globe stage: START stands on a spinning dome, like the 2026 Ye Live tour (js/globe-stage.js) -->
+        <div class="globe-stage-wrap">
         <section id="globe-stage" class="globe-stage" aria-label="Globe stage">
             <div class="globe-beam" aria-hidden="true"></div>
             <div class="globe-beam" aria-hidden="true"></div>
@@ -209,104 +210,56 @@
             <div class="globe-meta" aria-hidden="true">
                 <span><span class="globe-meta-prefix">On the dome · </span><b id="globe-scene">Earth</b></span>
             </div>
-            <!-- Album mode entry, bottom right of the stage (css/album-mode.css) -->
-            <button id="start-album-mode" class="album-mode-cta" type="button">
-                <span class="album-mode-cta-label">Rank albums instead</span>
-                <span class="album-mode-cta-sub">Album tier list in 15 picks</span>
-            </button>
         </section>
 
+        <!-- Album mode entry: bottom right of the stage, or below it on phones (css/album-mode.css) -->
+        <button id="start-album-mode" class="album-mode-cta" type="button">
+            <span class="album-mode-cta-label">Rank albums instead</span>
+            <span class="album-mode-cta-sub">Album tier list in 15 picks</span>
+        </button>
+        </div>
+
         <div class="container">
-            <div class="instructions">
-                <div class="intro-section">
-                    <h2>WHICH SONG DEFINES YOUR YE ERA?</h2>
-                    <p class="stats-line"><span class="stat-number">198</span> SONGS · <span class="stat-number">17</span> ALBUMS · <span class="stat-number">20+</span> YEARS</p>
-                </div>
-                
-                <div class="how-section">
-                    <div class="step">
-                        <span class="step-number">01</span>
-                        <div class="step-content">
-                            <h3>COMPARE</h3>
-                            <p>Two classics battle. Which one got you in your feelings?</p>
-                        </div>
-                    </div>
-                    
-                    <div class="step">
-                        <span class="step-number">02</span>
-                        <div class="step-content">
-                            <h3>CHOOSE</h3>
-                            <p>Pick your champion. Every vote counts in the Ye universe.</p>
-                        </div>
-                    </div>
-                    
-                    <div class="step">
-                        <span class="step-number">03</span>
-                        <div class="step-content">
-                            <h3>DISCOVER</h3>
-                            <p>Watch your perfect playlist manifest. Yzy szn approaching...</p>
-                        </div>
-                    </div>
-                </div>
-                
-            </div>
-
+            <!-- Closed by default. The text stays in the HTML so search engines read it. -->
             <section class="instructions about-section" aria-labelledby="about-heading">
-                <h2 id="about-heading">ABOUT KANYE RANKER</h2>
-                <p class="about-lead">Kanye Ranker is a Kanye West (Ye) song and album ranker. It shows you two songs at a time: pick the one you like more, or skip if you can't decide. After 20 picks you unlock your personal Top 10 songs, Top 5 albums and an S to D tier list, ready to share as an image. Keep going and your ranking gets sharper. Want just the albums? Rank albums instead puts the 17 albums head to head and builds your album tier list in 15 picks.</p>
+                <details class="about-panel">
+                    <summary><h2 id="about-heading">ABOUT KANYE RANKER</h2></summary>
+                    <p class="about-lead">Kanye Ranker is a Kanye West (Ye) song and album ranker. It shows you two songs at a time: pick the one you like more, or skip if you can't decide. After 20 picks you unlock your personal Top 10 songs, Top 5 albums and an S to D tier list, ready to share as an image. Keep going and your ranking gets sharper. Want just the albums? Rank albums instead puts the 17 albums head to head and builds your album tier list in 15 picks.</p>
+                </details>
 
-                <h3>THE ALBUMS</h3>
-                <ul class="about-albums">
-                        <li>The College Dropout <span class="about-year">2004</span></li>
-                        <li>Late Registration <span class="about-year">2005</span></li>
-                        <li>Graduation <span class="about-year">2007</span></li>
-                        <li>808s &amp; Heartbreak <span class="about-year">2008</span></li>
-                        <li>My Beautiful Dark Twisted Fantasy <span class="about-year">2010</span></li>
-                        <li>Watch the Throne <span class="about-year">2011</span></li>
-                        <li>Cruel Summer <span class="about-year">2012</span></li>
-                        <li>Yeezus <span class="about-year">2013</span></li>
-                        <li>The Life of Pablo <span class="about-year">2016</span></li>
-                        <li>ye <span class="about-year">2018</span></li>
-                        <li>Kids See Ghosts <span class="about-year">2018</span></li>
-                        <li>Jesus Is King <span class="about-year">2019</span></li>
-                        <li>Donda <span class="about-year">2021</span></li>
-                        <li>Donda 2 <span class="about-year">2022</span></li>
-                        <li>Vultures 1 <span class="about-year">2024</span></li>
-                        <li>Vultures 2 <span class="about-year">2024</span></li>
-                        <li>Bully <span class="about-year">2026</span></li>
-                </ul>
-
-                <h3>FAQ</h3>
-                <div class="about-faq">
-                    <div class="faq-item">
-                        <h4>Is Kanye Ranker free?</h4>
-                        <p>Yes. There is no account or sign-up, and you can rank as many times as you want.</p>
+                <details class="about-panel">
+                    <summary><h2>FAQ</h2></summary>
+                    <div class="about-faq">
+                        <div class="faq-item">
+                            <h4>Is Kanye Ranker free?</h4>
+                            <p>Yes. There is no account or sign-up, and you can rank as many times as you want.</p>
+                        </div>
+                        <div class="faq-item">
+                            <h4>How is my ranking calculated?</h4>
+                            <p>Every song starts with the same score. Each pick moves the winner up and the loser down using an Elo rating, the system used to rank chess players, and closer matchups appear as your list takes shape. Your top albums come from how that album&#x27;s songs score in your ranking.</p>
+                        </div>
+                        <div class="faq-item">
+                            <h4>Which songs are included?</h4>
+                            <p>198 of Kanye West&#x27;s most-streamed songs across 17 albums, from The College Dropout (2004) to Bully (2026), including collaborations like Watch the Throne, Kids See Ghosts and Vultures.</p>
+                        </div>
+                        <div class="faq-item">
+                            <h4>Can I rank Kanye&#x27;s albums too?</h4>
+                            <p>Yes, two ways. Tap Rank albums instead to compare the 17 albums head to head: after 15 picks you get an S to D album tier list. Or rank songs, and your Top 5 albums and album tier list come from your song picks.</p>
+                        </div>
+                        <div class="faq-item">
+                            <h4>Can I make a Kanye West tier list?</h4>
+                            <p>Yes. Once your results unlock, tap Reveal your tier list to see the songs you ranked, or the albums, sorted into S, A, B, C and D tiers. Move anything you disagree with, then share the tier list as an image or a short reveal video.</p>
+                        </div>
+                        <div class="faq-item">
+                            <h4>Does it include niche Kanye songs?</h4>
+                            <p>Yes. Alongside the hits there are deep cuts that casual Ye listeners skip, and your results name your most underrated pick: the least-streamed song in your Top 10.</p>
+                        </div>
+                        <div class="faq-item">
+                            <h4>Is my ranking saved?</h4>
+                            <p>No. Each session starts fresh and nothing is stored on a server. To keep your results, share them or save the image from the results screen.</p>
+                        </div>
                     </div>
-                    <div class="faq-item">
-                        <h4>How is my ranking calculated?</h4>
-                        <p>Every song starts with the same score. Each pick moves the winner up and the loser down using an Elo rating, the system used to rank chess players, and closer matchups appear as your list takes shape. Your top albums come from how that album&#x27;s songs score in your ranking.</p>
-                    </div>
-                    <div class="faq-item">
-                        <h4>Which songs are included?</h4>
-                        <p>198 of Kanye West&#x27;s most-streamed songs across 17 albums, from The College Dropout (2004) to Bully (2026), including collaborations like Watch the Throne, Kids See Ghosts and Vultures.</p>
-                    </div>
-                    <div class="faq-item">
-                        <h4>Can I rank Kanye&#x27;s albums too?</h4>
-                        <p>Yes, two ways. Tap Rank albums instead to compare the 17 albums head to head: after 15 picks you get an S to D album tier list. Or rank songs, and your Top 5 albums and album tier list come from your song picks.</p>
-                    </div>
-                    <div class="faq-item">
-                        <h4>Can I make a Kanye West tier list?</h4>
-                        <p>Yes. Once your results unlock, tap Reveal your tier list to see the songs you ranked, or the albums, sorted into S, A, B, C and D tiers. Move anything you disagree with, then share the tier list as an image or a short reveal video.</p>
-                    </div>
-                    <div class="faq-item">
-                        <h4>Does it include niche Kanye songs?</h4>
-                        <p>Yes. Alongside the hits there are deep cuts that casual Ye listeners skip, and your results name your most underrated pick: the least-streamed song in your Top 10.</p>
-                    </div>
-                    <div class="faq-item">
-                        <h4>Is my ranking saved?</h4>
-                        <p>No. Each session starts fresh and nothing is stored on a server. To keep your results, share them or save the image from the results screen.</p>
-                    </div>
-                </div>
+                </details>
             </section>
         </div>
         
