@@ -87,9 +87,10 @@ class KanyeRankerApp {
             // Initialize back button
             this.backButton = new BackButtonManager(this);
 
-            // kanyeranker.com/?mode=albums starts album mode straight away
-            if (new URLSearchParams(window.location.search).get('mode') === 'albums') {
-                this.startAlbumRanking('link');
+            // kanyeranker.com/?mode=albums starts album mode straight away; START on the /albums page adds from=albums-page
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('mode') === 'albums') {
+                this.startAlbumRanking(params.get('from') === 'albums-page' ? 'albums_page' : 'link');
             }
             
             // Share functionality removed per user request
@@ -1634,6 +1635,7 @@ class KanyeRankerApp {
             const url = new URL(window.location.href);
             if (url.searchParams.has('mode')) {
                 url.searchParams.delete('mode');
+                url.searchParams.delete('from');
                 window.history.replaceState(null, '', url);
             }
         }

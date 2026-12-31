@@ -107,6 +107,6 @@ else
 fi
 
 # A push made with the workflow token starts no other workflow, so ask for the Bing ping directly
-if [ -n "${GH_TOKEN:-}" ] && [ -n "$previous" ] && ! git diff --quiet "$previous" "$main_sha" -- index.html; then
+if [ -n "${GH_TOKEN:-}" ] && [ -n "$previous" ] && ! git diff --quiet "$previous" "$main_sha" -- index.html albums/index.html; then
   gh workflow run indexnow.yml --repo "$GITHUB_REPOSITORY" --ref live
 fi

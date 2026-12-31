@@ -177,6 +177,27 @@ test.describe('Album mode entry', () => {
     expect(await milestoneLabels(page)).toEqual(['Start', '15', '30', '50+']);
   });
 
+  test('START on the /albums page starts album mode, reported as its own source', async ({ page }) => {
+    await page.goto('/albums');
+    await expect(page.locator('h1')).toHaveText('KANYE ALBUM RANKER');
+    await expect(page.locator('.album-row')).toHaveCount(17);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await page.addInitScript(() => {
+      window.addEventListener('DOMContentLoaded', () => {
+        const start = window.KanyeRankerApp.prototype.startAlbumRanking;
+        window.KanyeRankerApp.prototype.startAlbumRanking = function (source) {
+          window.__albumModeSource = source;
+          return start.call(this, source);
+        };
+      });
+    });
+    await page.locator('#start-albums').click();
+    await waitForAlbumComparison(page);
+    await expect(page.locator('#landing-screen')).not.toHaveClass(/active/);
+    expect(await page.evaluate(() => window.__albumModeSource)).toBe('albums_page');
+  });
+
   test('all 17 albums appear within the first 9 picks with their title and top-songs caption', async ({ page }) => {
     await startAlbumMode(page);
 

@@ -1,14 +1,14 @@
 name: IndexNow
 
-# Tells Bing (and the engines that share its index) that the homepage changed.
+# Tells Bing (and the engines that share its index) that the homepage or the album page changed.
 # Runs on a release, when `live` moves (release.yml starts it by hand, because a
 # push made with the workflow token triggers nothing). Vercel only promotes a build
-# after CI passes, so this waits until the live page matches the released
-# index.html before pinging.
+# after CI passes, so this waits until both live pages match the released
+# files before pinging.
 on:
   push:
     branches: [live]
-    paths: [index.html]
+    paths: [index.html, albums/index.html]
   workflow_dispatch:
 
 concurrency:
@@ -31,13 +31,14 @@ jobs:
         id: live
         run: |
           for attempt in $(seq 1 80); do
-            if curl -fsS --compressed "$SITE/?indexnow=$GITHUB_SHA-$attempt" | cmp -s - index.html; then
+            if curl -fsS --compressed "$SITE/?indexnow=$GITHUB_SHA-$attempt" | cmp -s - index.html &&
+               curl -fsS --compressed "$SITE/albums?indexnow=$GITHUB_SHA-$attempt" | cmp -s - albums/index.html; then
               echo "live=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             sleep 30
           done
-          echo "::warning::Live page never matched index.html (CI failed or the deploy was held), so IndexNow was not pinged"
+          echo "::warning::Live pages never matched the released files (CI failed or the deploy was held), so IndexNow was not pinged"
 
       - name: Ping IndexNow
         if: steps.live.outputs.live == 'true'
@@ -45,4 +46,4 @@ jobs:
           curl -fsS -o /dev/null -w 'IndexNow responded %{http_code}\n' \
             -X POST https://api.indexnow.org/indexnow \
             -H 'Content-Type: application/json; charset=utf-8' \
-            -d "{\"host\":\"www.kanyeranker.com\",\"key\":\"$INDEXNOW_KEY\",\"keyLocation\":\"$SITE/$INDEXNOW_KEY.txt\",\"urlList\":[\"$SITE/\"]}"
+            -d "{\"host\":\"www.kanyeranker.com\",\"key\":\"$INDEXNOW_KEY\",\"keyLocation\":\"$SITE/$INDEXNOW_KEY.txt\",\"urlList\":[\"$SITE/\",\"$SITE/albums\"]}"

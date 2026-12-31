@@ -1,0 +1,111 @@
+/* Album ranking page (/albums): title, START, the album list, short explainers */
+.albums-page {
+    position: relative;
+}
+
+.albums-hero {
+    text-align: center;
+    padding-bottom: 1rem;
+}
+
+.albums-home {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-decoration: none;
+}
+
+.albums-home:hover {
+    text-decoration: underline;
+}
+
+.albums-hero .app-title {
+    margin: 0.5rem 0 1rem;
+    line-height: 1.05;
+}
+
+.albums-lead {
+    max-width: 560px;
+    margin: 0 auto 2rem;
+    font-size: 1.125rem;
+    font-weight: 500;
+}
+
+.albums-heading {
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+}
+
+.albums-sub,
+.album-row-meta,
+.album-row-songs {
+    color: #666;
+    font-weight: 500;
+}
+
+.album-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.25rem 2rem;
+    margin: 1.5rem 0 3rem;
+    list-style: none;
+}
+
+.album-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.album-row img {
+    flex: none;
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    background: #000;
+}
+
+.album-row h3 {
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.album-row-meta,
+.album-row-songs {
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.albums-songs-link {
+    margin-bottom: 2rem;
+    text-align: center;
+}
+
+.albums-songs-link a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+}
+
+.dark-mode .albums-sub,
+.dark-mode .album-row-meta,
+.dark-mode .album-row-songs {
+    color: #b0b0b0;
+}
+
+@media (max-width: 480px) {
+    .albums-hero .app-title {
+        font-size: 2.5rem;
+    }
+
+    .album-rows {
+        grid-template-columns: 1fr;
+    }
+}

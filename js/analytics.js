@@ -338,7 +338,7 @@ class Analytics {
         });
     }
 
-    // source: 'button' (landing) or 'link' (?mode=albums)
+    // source: 'button' (landing), 'albums_page' (START on /albums) or 'link' (any other ?mode=albums link)
     trackAlbumModeStarted(source) {
         this.track('album_mode_started', {
             event_category: 'engagement',

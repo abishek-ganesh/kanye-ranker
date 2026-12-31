@@ -41,6 +41,7 @@ jobs:
       - name: Check the build output
         run: |
           test -f .vercel/output/static/index.html
+          test -f .vercel/output/static/albums/index.html
           for name in taste version; do
             node -e "if (typeof require('./.vercel/output/functions/api/$name.func/api/$name.js') !== 'function') process.exit(1)"
           done
