@@ -77,6 +77,70 @@ describe('search and social tags', () => {
   });
 });
 
+describe('album ranking page (/albums)', () => {
+  const page = new DOMParser().parseFromString(fs.readFileSync(path.join(root, 'albums/index.html'), 'utf8'), 'text/html');
+  const meta = sel => page.querySelector(sel).content;
+  const url = 'https://www.kanyeranker.com/albums';
+  const nodes = JSON.parse(page.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+  const topSongs = id => songsData.songs
+    .filter(s => s.albumId === id)
+    .sort((a, b) => (b.spotifyStreams || 0) - (a.spotifyStreams || 0))
+    .slice(0, 3)
+    .map(s => KanyeUtils.getCensoredTitle(s.title))
+    .join(' · ');
+
+  test('lists every album in order with its year, cover and three most-streamed songs', () => {
+    const rows = [...page.querySelectorAll('.album-row')];
+    expect(rows.map(r => text(r.querySelector('h3')))).toEqual(albums.map(a => a.name));
+    rows.forEach((row, i) => {
+      expect(text(row.querySelector('.album-row-meta'))).toMatch(new RegExp(`· ${albums[i].year}$`));
+      expect(text(row.querySelector('.album-row-songs'))).toBe(topSongs(albums[i].id));
+      const cover = row.querySelector('img').getAttribute('src');
+      expect(cover).toBe(`/assets/album-covers/${albums[i].coverArt}`);
+      expect(fs.existsSync(path.join(root, cover))).toBe(true);
+    });
+  });
+
+  test('album counts and structured data match songs.json', () => {
+    const app = nodes.find(n => n['@type'] === 'WebApplication');
+    const list = nodes.find(n => n['@type'] === 'ItemList');
+    expect(text(page.querySelector('.albums-heading'))).toBe(`THE ${albums.length} ALBUMS`);
+    expect(text(page.querySelector('.albums-lead'))).toContain(`all ${albums.length} are ranked`);
+    expect(meta('meta[name="description"]')).toContain(`Rank ${albums.length} Kanye West`);
+    expect(app.description).toContain(`${albums.length} Kanye West`);
+    expect(app.url).toBe(url);
+    expect(list.itemListElement.map(e => e.item.name)).toEqual(albums.map(a => a.name));
+  });
+
+  test('has its own title and address, and tags that fit a search result', () => {
+    expect(page.title).not.toBe(doc.title);
+    expect(page.title.length).toBeLessThanOrEqual(60);
+    expect(meta('meta[name="description"]').length).toBeLessThanOrEqual(160);
+    expect(page.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(url);
+    ['og:title', 'og:description'].forEach(p => expect(meta(`meta[property="${p}"]`))
+      .toBe(p === 'og:title' ? page.title : meta('meta[name="description"]')));
+    expect(meta('meta[name="twitter:title"]')).toBe(page.title);
+    expect(meta('meta[name="twitter:description"]')).toBe(meta('meta[name="description"]'));
+  });
+
+  test('search engines can find it: linked from the homepage, sitemap and llms.txt', () => {
+    expect(doc.querySelector('.about-section a[href="/albums"]')).not.toBeNull();
+    expect(fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8')).toContain(`<loc>${url}</loc>`);
+    expect(llms).toContain(url);
+  });
+
+  test('uses root-relative files that exist, because it is served from /albums', () => {
+    const refs = [...page.querySelectorAll('link[rel="stylesheet"], link[rel~="icon"], link[rel="apple-touch-icon"], script[src]')]
+      .map(el => el.getAttribute('href') || el.getAttribute('src'))
+      .filter(ref => !ref.startsWith('https://'));
+    expect(refs.length).toBeGreaterThan(0);
+    refs.forEach(ref => {
+      expect(ref).toMatch(/^\//);
+      expect(fs.existsSync(path.join(root, ref))).toBe(true);
+    });
+  });
+});
+
 describe('IndexNow', () => {
   test('the key in the workflow has a matching key file at the site root', () => {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/indexnow.yml'), 'utf8');
